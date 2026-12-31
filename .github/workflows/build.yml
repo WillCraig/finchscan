@@ -25,7 +25,7 @@ jobs:
             archive: blood-0.0.26-linux-arm64.tar.gz
             layout: linux
             experimental: false
-          - os: macos-14
+          - os: macos-15
             asset: finchscan-macos-arm64
             archive: blood-0.0.26-macos-arm64.tar.gz
             layout: macos
@@ -34,7 +34,7 @@ jobs:
             asset: finchscan-windows-x64.exe
             archive: blood-0.0.26-windows-x86_64.zip
             layout: windows
-            experimental: true
+            experimental: false
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.experimental }}
     steps:
