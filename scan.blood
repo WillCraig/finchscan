@@ -1,0 +1,1123 @@
+namespace finchscan
+
+pub struct Evidence {
+    kind: str,
+    path: str,
+    size: u64,
+    mtime: str,
+    sha256: str,
+    detail: str,
+}
+
+pub struct Check {
+    id: u64,
+    name: str,
+    title: str,
+    verdict: str,
+    plain: str,
+    inconclusive: bool,
+    trace: bool,
+    evidence: Vec<Evidence>,
+    notes: Vec<str>,
+    cov_covered: bool,
+    cov_from: str,
+    cov_to: str,
+    cov_msg: str,
+}
+
+pub struct ManifestCand {
+    label: str,
+    path: str,
+}
+
+pub struct Ctx {
+    home: str,
+    root_mode: bool,
+    verbose: bool,
+    layouts: Vec<str>,
+    data_dirs: Vec<str>,
+    log_dirs: Vec<str>,
+    resources_dirs: Vec<str>,
+    cache_roots: Vec<str>,
+    manifests: Vec<ManifestCand>,
+    scanned: Vec<str>,
+}
+
+pub fn stat_opt(p: str) -> Option<std.sys.Stat> needs { std.sys.Fs } {
+    let r = try { std.sys.Fs.stat(p)? }
+    match r {
+        .Ok(st) => .Some(st),
+        .Err(_) => .None,
+    }
+}
+
+pub fn read_opt(p: str) -> Option<Vec<u8>> needs { std.sys.Fs } {
+    let r = try { std.sys.Fs.read(p)? }
+    match r {
+        .Ok(v) => .Some(v),
+        .Err(_) => .None,
+    }
+}
+
+pub fn list_opt(p: str) -> Option<Vec<std.sys.DirEntry>> needs { std.sys.Fs } {
+    let r = try { std.sys.Fs.list(p)? }
+    match r {
+        .Ok(v) => .Some(v),
+        .Err(_) => .None,
+    }
+}
+
+pub fn is_dir(p: str) -> bool needs { std.sys.Fs } {
+    match stat_opt(p) {
+        .Some(st) => st.kind == std.sys.FileKind.Dir,
+        .None => false,
+    }
+}
+
+pub fn is_file(p: str) -> bool needs { std.sys.Fs } {
+    match stat_opt(p) {
+        .Some(st) => st.kind == std.sys.FileKind.File,
+        .None => false,
+    }
+}
+
+pub fn path_exists(p: str) -> bool needs { std.sys.Fs } {
+    match stat_opt(p) {
+        .Some(_) => true,
+        .None => false,
+    }
+}
+
+pub fn push_unique(mut v: Vec<str>, s: str) {
+    if !v.contains(s) { v.push(s.clone()) }
+}
+
+pub fn Ctx.add_layout(mut c: Ctx, name: str) {
+    if !c.layouts.contains(name) { c.layouts.push(name.clone()) }
+}
+
+pub fn Ctx.add_data(mut c: Ctx, p: str) {
+    if !c.data_dirs.contains(p) { c.data_dirs.push(p.clone()) }
+}
+
+pub fn Ctx.add_log(mut c: Ctx, p: str) {
+    if !c.log_dirs.contains(p) { c.log_dirs.push(p.clone()) }
+}
+
+pub fn Ctx.add_resource(mut c: Ctx, p: str, layout: str) {
+    if !c.resources_dirs.contains(p) {
+        c.resources_dirs.push(p.clone())
+        c.add_layout(layout)
+    }
+}
+
+pub fn Ctx.add_cache(mut c: Ctx, p: str) {
+    if !c.cache_roots.contains(p) { c.cache_roots.push(p.clone()) }
+}
+
+pub fn Ctx.add_manifest(mut c: Ctx, label: str, p: str, layout: str) needs { std.sys.Fs } {
+    c.manifests.push(ManifestCand { label: label.clone(), path: p.clone() })
+    if is_file(p) { c.add_layout(layout) }
+}
+
+pub fn Ctx.add_scan(mut c: Ctx, s: str) {
+    if c.verbose { c.scanned.push(s.clone()) }
+}
+
+pub fn sys_path(ctx: Ctx, rel: str) -> str {
+    if ctx.root_mode { std.path.join(ctx.home, rel) } else { cat("/", rel) }
+}
+
+pub fn has_any_resources_file(res: str) -> bool needs { std.sys.Fs } {
+    is_file(std.path.join(res, "app.asar"))
+        || is_file(std.path.join(res, "ion-dist.asar"))
+        || is_file(std.path.join(res, "umber-finch.bin"))
+}
+
+pub fn discover_resources_under(base: str, depth: u64, mut c: Ctx) needs { std.sys.Fs } {
+    let entries = match list_opt(base) {
+        .Some(v) => v,
+        .None => return,
+    }
+    for e in entries {
+        if e.kind != std.sys.FileKind.Dir { continue }
+        let p = std.path.join(base, e.name)
+        if e.name == "resources" {
+            if has_any_resources_file(p) { c.add_resource(p, "linux") }
+        } else if depth > 0 && !e.name.starts_with(".") {
+            discover_resources_under(p, depth - 1, mut c)
+        }
+    }
+}
+
+pub fn build_ctx(home: str, root_mode: bool, verbose: bool) -> Ctx needs { std.sys.Fs } {
+    let ctx = Ctx {
+        home: home.clone(),
+        root_mode: root_mode,
+        verbose: verbose,
+        layouts: Vec.new<str>(),
+        data_dirs: Vec.new<str>(),
+        log_dirs: Vec.new<str>(),
+        resources_dirs: Vec.new<str>(),
+        cache_roots: Vec.new<str>(),
+        manifests: Vec.new<ManifestCand>(),
+        scanned: Vec.new<str>(),
+    }
+
+    // ---- data dirs (all three layouts; host mode + --root mode) ----
+    let mac_data = std.path.join(home, "Library/Application Support/Claude")
+    ctx.add_data(mac_data.clone())
+    if is_dir(mac_data) { ctx.add_layout("macos") }
+    else { ctx.add_scan(cat("data dir (not found): ", mac_data)) }
+
+    let win_roaming = std.path.join(home, "AppData/Roaming/Claude")
+    ctx.add_data(win_roaming.clone())
+    if is_dir(win_roaming) { ctx.add_layout("windows") }
+    let win_local = std.path.join(home, "AppData/Local/Claude-Data")
+    ctx.add_data(win_local.clone())
+    if is_dir(win_local) { ctx.add_layout("windows") }
+
+    let lin_data = std.path.join(home, ".config/Claude")
+    ctx.add_data(lin_data.clone())
+    if is_dir(lin_data) { ctx.add_layout("linux") }
+
+    // ---- log dirs ----
+    for i in 0..ctx.data_dirs.len() {
+        let dd = ctx.data_dirs[i].clone()
+        let ld = std.path.join(dd, "logs")
+        ctx.add_log(ld)
+    }
+    let mac_logs = std.path.join(home, "Library/Logs/Claude")
+    ctx.add_log(mac_logs.clone())
+    if is_dir(mac_logs) { ctx.add_layout("macos") }
+
+    // ---- resources dirs: macOS ----
+    let mac_home_res = std.path.join(home, "Applications/Claude.app/Contents/Resources")
+    ctx.add_scan(cat("resource candidate: ", mac_home_res))
+    if is_dir(mac_home_res) { ctx.add_resource(mac_home_res, "macos") }
+    let mac_sys_res = sys_path(ctx, "Applications/Claude.app/Contents/Resources")
+    ctx.add_scan(cat("resource candidate: ", mac_sys_res))
+    if is_dir(mac_sys_res) { ctx.add_resource(mac_sys_res, "macos") }
+
+    // ---- resources dirs: Windows ----
+    let anth = std.path.join(home, "AppData/Local/AnthropicClaude")
+    if is_dir(anth) {
+        ctx.add_layout("windows")
+        match list_opt(anth.clone()) {
+            .Some(entries) => {
+                for e in entries {
+                    if e.name.starts_with("app-") && e.kind == std.sys.FileKind.Dir {
+                        let res = std.path.join(std.path.join(anth, e.name), "resources")
+                        if is_dir(res) { ctx.add_resource(res, "windows") }
+                    }
+                }
+            }
+            .None => ctx.add_scan(cat("could not list: ", anth)),
+        }
+    } else {
+        ctx.add_scan(cat("resource candidate (not found): ", anth))
+    }
+
+    let winapps = sys_path(ctx, "Program Files/WindowsApps")
+    if is_dir(winapps) {
+        match list_opt(winapps.clone()) {
+            .Some(entries) => {
+                for e in entries {
+                    if e.kind == std.sys.FileKind.Dir && (e.name.starts_with("Claude") || e.name.starts_with("Anthropic")) {
+                        let base = std.path.join(winapps, e.name)
+                        let r1 = std.path.join(std.path.join(base, "app"), "resources")
+                        if is_dir(r1) { ctx.add_resource(r1, "windows") }
+                        let r2 = std.path.join(base, "resources")
+                        if is_dir(r2) { ctx.add_resource(r2, "windows") }
+                    }
+                }
+            }
+            .None => ctx.add_scan(cat("could not list (best effort, skipped): ", winapps)),
+        }
+    }
+
+    // ---- resources dirs: Linux ----
+    let roots = Vec.new<str>()
+    roots.push(std.path.join(home, ".local/share"))
+    roots.push(sys_path(ctx, "usr/lib"))
+    roots.push(sys_path(ctx, "usr/share"))
+    roots.push(sys_path(ctx, "opt"))
+    for ri in 0..roots.len() {
+        let base = roots[ri].clone()
+        let is_opt_or_local = ri == 0 || ri == 3
+        if !is_dir(base) { continue }
+        ctx.add_scan(cat("scanning Linux install root: ", base))
+        match list_opt(base.clone()) {
+            .Some(entries) => {
+                for e in entries {
+                    if e.kind != std.sys.FileKind.Dir { continue }
+                    let lower = std.text.lower(e.name)
+                    let claude_name = lower.contains("claude")
+                    if !claude_name && !is_opt_or_local { continue }
+                    let base_entry = std.path.join(base, e.name)
+                    let res = std.path.join(base_entry, "resources")
+                    if is_dir(res) && (claude_name || has_any_resources_file(res.clone())) {
+                        if has_any_resources_file(res.clone()) || claude_name {
+                            ctx.add_resource(res, "linux")
+                        }
+                    }
+                    if claude_name {
+                        let res2 = std.path.join(base_entry, "resources")
+                        if is_dir(res2) && !ctx.resources_dirs.contains(res2) {
+                            ctx.add_resource(res2, "linux")
+                        }
+                        discover_resources_under(base_entry, 3, mut ctx)
+                    }
+                }
+            }
+            .None => ctx.add_scan(cat("could not list: ", base)),
+        }
+    }
+
+    // ---- cache roots (Sift) ----
+    for i in 0..ctx.data_dirs.len() {
+        let dd = ctx.data_dirs[i].clone()
+        let cache = std.path.join(dd, "Cache")
+        if is_dir(cache) { ctx.add_cache(cache) }
+        let parts = std.path.join(dd, "Partitions")
+        if is_dir(parts) {
+            match list_opt(parts.clone()) {
+                .Some(entries) => {
+                    for e in entries {
+                        if e.kind == std.sys.FileKind.Dir {
+                            let pc = std.path.join(std.path.join(parts, e.name), "Cache")
+                            if is_dir(pc) { ctx.add_cache(pc) }
+                        }
+                    }
+                }
+                .None => ctx.add_scan(cat("could not list: ", parts)),
+            }
+        }
+    }
+
+    // ---- browser bridge manifest paths (all layouts) ----
+    let manifest_name = "com.anthropic.claude_browser_extension.json"
+    let mac_browsers = [
+        ("Chrome (macOS)", "Library/Application Support/Google/Chrome/NativeMessagingHosts"),
+        ("Brave (macOS)", "Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts"),
+        ("Edge (macOS)", "Library/Application Support/Microsoft Edge/NativeMessagingHosts"),
+        ("Arc (macOS)", "Library/Application Support/Arc/User Data/NativeMessagingHosts"),
+        ("Chromium (macOS)", "Library/Application Support/Chromium/NativeMessagingHosts"),
+        ("Vivaldi (macOS)", "Library/Application Support/Vivaldi/NativeMessagingHosts"),
+        ("Opera (macOS)", "Library/Application Support/Opera Software/Opera Stable/NativeMessagingHosts"),
+    ]
+    for b in mac_browsers {
+        let mp = std.path.join(std.path.join(home, b.1), manifest_name)
+        ctx.add_manifest(b.0, mp, "macos")
+    }
+    let lin_browsers = [
+        ("Chrome (Linux)", ".config/google-chrome/NativeMessagingHosts"),
+        ("Brave (Linux)", ".config/BraveSoftware/Brave-Browser/NativeMessagingHosts"),
+        ("Edge (Linux)", ".config/microsoft-edge/NativeMessagingHosts"),
+        ("Chromium (Linux)", ".config/chromium/NativeMessagingHosts"),
+        ("Vivaldi (Linux)", ".config/vivaldi/NativeMessagingHosts"),
+        ("Opera (Linux)", ".config/opera/NativeMessagingHosts"),
+    ]
+    for b in lin_browsers {
+        let mp = std.path.join(std.path.join(home, b.1), manifest_name)
+        ctx.add_manifest(b.0, mp, "linux")
+    }
+    let win_manifest = std.path.join(std.path.join(home, "AppData/Roaming/Claude/ChromeNativeHost"), manifest_name)
+    ctx.add_manifest("Claude ChromeNativeHost (Windows)", win_manifest, "windows")
+
+    ctx.layouts.sort()
+    ctx
+}
+
+pub fn walk_files(dir: str, depth: u64, mut out: Vec<str>, mut errors: Vec<str>) needs { std.sys.Fs } {
+    let entries = match list_opt(dir) {
+        .Some(v) => v,
+        .None => {
+            errors.push(dir.clone())
+            return
+        },
+    }
+    for e in entries {
+        let p = std.path.join(dir, e.name)
+        match stat_opt(p.clone()) {
+            .Some(st) => {
+                if st.kind == std.sys.FileKind.Dir {
+                    if depth > 0 { walk_files(p, depth - 1, mut out, mut errors) }
+                } else if st.kind == std.sys.FileKind.File {
+                    out.push(p)
+                }
+            }
+            .None => errors.push(p),
+        }
+    }
+}
+
+pub fn make_check(id: u64, name: str, title: str) -> Check {
+    Check {
+        id: id,
+        name: name.clone(),
+        title: title.clone(),
+        verdict: "NOT FOUND".clone(),
+        plain: "".clone(),
+        inconclusive: false,
+        trace: false,
+        evidence: Vec.new<Evidence>(),
+        notes: Vec.new<str>(),
+        cov_covered: false,
+        cov_from: "".clone(),
+        cov_to: "".clone(),
+        cov_msg: "".clone(),
+    }
+}
+
+pub fn make_evidence(kind: str, path: str, size: u64, mtime: str, detail: str) -> Evidence {
+    Evidence {
+        kind: kind.clone(),
+        path: path.clone(),
+        size: size,
+        mtime: mtime.clone(),
+        sha256: "".clone(),
+        detail: detail.clone(),
+    }
+}
+
+pub fn known_build(size: u64, hash: str) -> str {
+    if size == 191337 && hash == "141b6234bb2e3268fba32ae5892e7c3b7ad53dddcb2d2e624c09720002818429" {
+        "19.39161.4".clone()
+    } else if size == 255597 && hash == "9f95cf5235891c154b92b2ab55afce0bc15e7ec924621aa1d5cce6fa2f3a3a08" {
+        "20.3155.1".clone()
+    } else {
+        ""
+    }
+}
+
+pub fn check_binary(ctx: Ctx) -> Check needs { std.sys.Fs } {
+    let c = make_check(1, "umber_finch_binary", "Umber Finch binary")
+    let loose_count: u64 = 0
+    let asar_hits: u64 = 0
+    for i in 0..ctx.resources_dirs.len() {
+        let res = ctx.resources_dirs[i].clone()
+        let bin = std.path.join(res.clone(), "umber-finch.bin")
+        if is_file(bin.clone()) {
+            match stat_opt(bin.clone()) {
+                .Some(st) => {
+                    match read_opt(bin.clone()) {
+                        .Some(data) => {
+                            let hash = sha256_hex(data)
+                            let kb = known_build(st.len, hash.clone())
+                            let detail = if kb.len() > 0 {
+                                "matches published known build $kb (${st.len} bytes)".clone()
+                            } else {
+                                "size/hash do not match either published known build (unknown variant or unrelated file)".clone()
+                            }
+                            let ev = Evidence {
+                                kind: "loose_bin".clone(),
+                                path: bin.clone(),
+                                size: st.len,
+                                mtime: fmt_timestamp(st.modified),
+                                sha256: hash,
+                                detail: detail,
+                            }
+                            c.evidence.push(ev)
+                            loose_count = loose_count + 1
+                        }
+                        .None => {
+                            c.inconclusive = true
+                            c.notes.push(cat("could not read loose binary: ", bin.clone()))
+                        },
+                    }
+                }
+                .None => {
+                    c.inconclusive = true
+                    c.notes.push(cat("could not stat loose binary: ", bin.clone()))
+                },
+            }
+        }
+        let asar = std.path.join(res.clone(), "app.asar")
+        if is_file(asar.clone()) {
+            match stat_opt(asar.clone()) {
+                .Some(st) => {
+                    match read_opt(asar.clone()) {
+                        .Some(data) => {
+                            let hits = count_str(data, "umber-finch.bin")
+                            if hits > 0 {
+                                let detail = "string \"umber-finch.bin\" found $hits time(s) in app.asar".clone()
+                                let ev = make_evidence("asar_string", asar.clone(), st.len, fmt_timestamp(st.modified), detail)
+                                c.evidence.push(ev)
+                                asar_hits = asar_hits + hits
+                            } else if ctx.verbose {
+                                c.notes.push(cat(cat("scanned app.asar, no \"umber-finch.bin\" string: ", asar.clone()), " (${st.len} bytes)"))
+                            }
+                        }
+                        .None => {
+                            c.inconclusive = true
+                            c.notes.push(cat("could not read app.asar: ", asar.clone()))
+                        },
+                    }
+                }
+                .None => {
+                    c.inconclusive = true
+                    c.notes.push(cat("could not stat app.asar: ", asar.clone()))
+                },
+            }
+        } else if ctx.verbose {
+            c.notes.push(cat("no app.asar in resources dir: ", res.clone()))
+        }
+    }
+    let found = loose_count > 0 || asar_hits > 0
+    if found {
+        c.verdict = "FOUND".clone()
+        c.trace = true
+        c.plain = "Umber Finch binary evidence found: loose resources/umber-finch.bin x$loose_count, \"umber-finch.bin\" string in app.asar x$asar_hits.".clone()
+        c.notes.push("Meaning: the Umber Finch module was present on disk (staged or loaded); this alone does not prove a report was sent.".clone())
+    } else {
+        c.verdict = "NOT FOUND".clone()
+        c.plain = "No loose resources/umber-finch.bin found and no \"umber-finch.bin\" string in app.asar.".clone()
+    }
+    if ctx.verbose && ctx.resources_dirs.len() == 0 {
+        c.notes.push("no Claude resources directories found in the scan tree".clone())
+    }
+    c
+}
+
+pub fn inspect_marker(mut c: Check, dd: str, fname: str, meaning: str) -> bool needs { std.sys.Fs } {
+    let p = std.path.join(dd, fname)
+    if !is_file(p.clone()) { return false }
+    match stat_opt(p.clone()) {
+        .Some(st) => {
+            let ev = Evidence {
+                kind: "marker_file".clone(),
+                path: p.clone(),
+                size: st.len,
+                mtime: fmt_timestamp(st.modified),
+                sha256: "".clone(),
+                detail: meaning.clone(),
+            }
+            c.evidence.push(ev)
+            true
+        }
+        .None => {
+            c.inconclusive = true
+            c.notes.push(cat("could not stat marker file: ", p.clone()))
+            false
+        },
+    }
+}
+
+pub fn check_markers(ctx: Ctx) -> Check needs { std.sys.Fs } {
+    let c = make_check(2, "umber_finch_markers", "Umber Finch marker files")
+    let has1: bool = false
+    let has2: bool = false
+    let has3: bool = false
+    for i in 0..ctx.data_dirs.len() {
+        let dd = ctx.data_dirs[i].clone()
+        if !is_dir(dd.clone()) { continue }
+        match list_opt(dd.clone()) {
+            .Some(_) => {
+                if inspect_marker(mut c, dd.clone(), "umber-finch.json", "STARTED — written before server permission request (gate on)") { has1 = true }
+                if inspect_marker(mut c, dd.clone(), "umber-finch-2.json", "ACTIVATED — macOS only: Apple DeviceCheck/App Attest step, key arrived") { has2 = true }
+                if inspect_marker(mut c, dd.clone(), "umber-finch-3.json", "RAN — server accepted a report") { has3 = true }
+            }
+            .None => {
+                c.inconclusive = true
+                c.notes.push(cat("could not list Claude data dir: ", dd.clone()))
+            },
+        }
+    }
+    c.notes.push("Marker file contents are NEVER read or printed (they may hold an account-ID hash / device token); only path, size and mtime are shown.".clone())
+    if has3 {
+        c.verdict = "RAN".clone()
+        c.trace = true
+        c.plain = "RAN: umber-finch-3.json is present — the server accepted a report from this computer.".clone()
+    } else if has2 {
+        c.verdict = "ACTIVATED".clone()
+        c.trace = true
+        c.plain = "ACTIVATED: umber-finch-2.json is present — the server sent the key that unlocks the module; no umber-finch-3.json (RAN) found.".clone()
+    } else if has1 {
+        c.verdict = "STARTED".clone()
+        c.trace = true
+        c.plain = "STARTED: only umber-finch.json is present — Claude Desktop asked the server to run the check, but there is no ACTIVATED or RAN marker.".clone()
+        c.notes.push("STARTED does not prove data was collected.".clone())
+    } else {
+        c.plain = "No umber-finch*.json marker files found in Claude data folders.".clone()
+    }
+    c
+}
+
+pub fn check_logs(ctx: Ctx) -> Check needs { std.sys.Fs } {
+    let c = make_check(3, "umber_finch_logs", "Umber Finch logs")
+    let files = Vec.new<str>()
+    let errs = Vec.new<str>()
+    let log_dirs_found: u64 = 0
+    for i in 0..ctx.log_dirs.len() {
+        let ld = ctx.log_dirs[i].clone()
+        if is_dir(ld.clone()) {
+            log_dirs_found = log_dirs_found + 1
+            walk_files(ld, 8, mut files, mut errs)
+        }
+    }
+    for j in 0..errs.len() {
+        c.inconclusive = true
+        c.notes.push(cat("could not read log path: ", errs[j].clone()))
+    }
+    let total_matches: u64 = 0
+    let total_files: u64 = 0
+    let min_d: u64 = 0
+    let max_d: u64 = 0
+    for i in 0..files.len() {
+        let f = files[i].clone()
+        total_files = total_files + 1
+        match stat_opt(f.clone()) {
+            .Some(st) => {
+                match read_opt(f.clone()) {
+                    .Some(data) => {
+                        let mm = minmax_dates(data)
+                        if mm.0 != 0 {
+                            if min_d == 0 || mm.0 < min_d { min_d = mm.0 }
+                            if max_d == 0 || mm.1 > max_d { max_d = mm.1 }
+                        }
+                        let hits = count_str(data, "[umber-finch] worker forked")
+                        if hits > 0 {
+                            total_matches = total_matches + hits
+                            let detail = "found \"[umber-finch] worker forked\" $hits time(s) in log".clone()
+                            let ev = make_evidence("log_match", f.clone(), st.len, fmt_timestamp(st.modified), detail)
+                            c.evidence.push(ev)
+                        }
+                    }
+                    .None => {
+                        c.inconclusive = true
+                        c.notes.push(cat("could not read log file: ", f.clone()))
+                    },
+                }
+            }
+            .None => {
+                c.inconclusive = true
+                c.notes.push(cat("could not stat log file: ", f.clone()))
+            },
+        }
+    }
+    let covered = min_d != 0 && min_d <= 20261215 && max_d >= 20261227
+    c.cov_covered = covered
+    c.cov_from = date_str(min_d)
+    c.cov_to = date_str(max_d)
+    c.cov_msg = if covered {
+        "COVERED ${c.cov_from} .. ${c.cov_to} (covers Dec 15-27, 2026)".clone()
+    } else if log_dirs_found == 0 {
+        "INCONCLUSIVE — no Claude logs found (missing or rotated)".clone()
+    } else if total_files == 0 {
+        "INCONCLUSIVE — Claude log folder(s) exist but contain no log files".clone()
+    } else if min_d == 0 {
+        "INCONCLUSIVE — log files contain no readable YYYY-MM-DD dates".clone()
+    } else {
+        "INCONCLUSIVE — log dates span ${c.cov_from} .. ${c.cov_to}, which does not cover Dec 15-27, 2026".clone()
+    }
+    if ctx.verbose {
+        c.notes.push("log files scanned: $total_files; log dirs present: $log_dirs_found".clone())
+    }
+    if !covered {
+        c.notes.push("! INCONCLUSIVE: log coverage does not cover Dec 15-27, 2026. Rotated or missing logs are NOT proof of clean.".clone())
+    }
+    if total_matches > 0 {
+        c.verdict = "RAN".clone()
+        c.trace = true
+        c.plain = "Found \"[umber-finch] worker forked\" $total_matches time(s) in Claude logs — the module's worker was forked.".clone()
+    } else {
+        c.verdict = "NOT FOUND".clone()
+        c.plain = "No \"[umber-finch] worker forked\" line found in Claude logs.".clone()
+        if !covered { c.inconclusive = true }
+    }
+    c
+}
+
+pub fn ms_after_key(data: [u8], key: str) -> Option<u64> {
+    let nb = std.bytes.of_str(key)
+    let pos = match find_bytes(data, nb.view_of()) {
+        .Some(p) => p,
+        .None => return .None,
+    }
+    let n = data.len()
+    let i = loop (k: u64 = pos + nb.len()) {
+        if k >= n { break n }
+        let b = data[k]
+        if b == 58 || b == 32 || b == 9 || b == 10 || b == 13 || b == 34 { continue(k + 1) }
+        break k
+    }
+    let end = loop (k: u64 = i) {
+        if k >= n || !is_digit_b(data[k]) { break k }
+        continue(k + 1)
+    }
+    if end <= i || end - i > 15 { return .None }
+    parse_u64_digits(bytes_to_str(data, i, end))
+}
+
+pub fn check_fcache(ctx: Ctx) -> Check needs { std.sys.Fs } {
+    let c = make_check(4, "fcache_switch", "fcache remote switch 4002574122 (informational)")
+    let any_file: bool = false
+    let sw_found: bool = false
+    for i in 0..ctx.data_dirs.len() {
+        let dd = ctx.data_dirs[i].clone()
+        if !is_dir(dd.clone()) { continue }
+        let f = std.path.join(dd, "fcache")
+        if !is_file(f.clone()) { continue }
+        any_file = true
+        match stat_opt(f.clone()) {
+            .Some(st) => {
+                match read_opt(f.clone()) {
+                    .Some(raw) => {
+                        let header_ok = raw.len() >= 9 && raw[0] == 67 && raw[1] == 76 && raw[2] == 70 && raw[3] == 3 && raw[4] == 0 && raw[5] == 154 && raw[6] == 183 && raw[7] == 226
+                        let decoded: Option<Vec<u8>> = if header_ok {
+                            let body = raw[8..raw.len()]
+                            gunzip(body)
+                        } else {
+                            Option.None
+                        }
+                        match decoded {
+                            .Some(dec) => {
+                                let swb = std.bytes.of_str("4002574122")
+                                match find_bytes(dec, swb.view_of()) {
+                                    .Some(pos) => {
+                                        sw_found = true
+                                        let n = dec.len()
+                                        let end = if pos + 160 < n { pos + 160 } else { n }
+                                        let sub = dec[pos..end]
+                                        let on = contains_str(sub, "\"on\":true") || contains_str(sub, "\"on\": true")
+                                        let off = contains_str(sub, "\"on\":false") || contains_str(sub, "\"on\": false")
+                                        let state = if on { "on".clone() } else if off { "off".clone() } else { "listed (state not parsed)".clone() }
+                                        let when = match ms_after_key(dec, "timestamp") {
+                                            .Some(ms) => {
+                                                if ms >= 1_700_000_000_000 && ms <= 1_900_000_000_000 { cat(", as of ", fmt_epoch_ms(ms)) } else { "".clone() }
+                                            }
+                                            .None => "".clone(),
+                                        }
+                                        let detail = "switch 4002574122 = $state$when"
+                                        let ev = make_evidence("fcache", f.clone(), st.len, fmt_timestamp(st.modified), detail)
+                                        c.evidence.push(ev)
+                                    }
+                                    .None => {
+                                        if ctx.verbose {
+                                            c.notes.push(cat("fcache present, switch 4002574122 not listed: ", f.clone()))
+                                        }
+                                    },
+                                }
+                            }
+                            .None => {
+                                let ev = make_evidence("fcache", f.clone(), st.len, fmt_timestamp(st.modified), "could not decode fcache payload".clone())
+                                c.evidence.push(ev)
+                            },
+                        }
+                    }
+                    .None => {
+                        c.notes.push(cat("could not read fcache: ", f.clone()))
+                        if ctx.verbose { c.notes.push("informational only; not counted as inconclusive".clone()) }
+                    },
+                }
+            }
+            .None => {
+                c.notes.push(cat("could not stat fcache: ", f.clone()))
+            },
+        }
+    }
+    if sw_found {
+        c.verdict = "FOUND".clone()
+        c.plain = "fcache lists remote switch 4002574122 (informational only; does not affect the exit code).".clone()
+    } else if any_file {
+        c.verdict = "UNKNOWN".clone()
+        c.plain = "An fcache file exists but the switch could not be decoded or is not listed (informational only).".clone()
+    } else {
+        c.plain = "No fcache file found in Claude data folders (informational only).".clone()
+    }
+    c
+}
+
+pub fn extract_plist_version(data: [u8]) -> Option<str> {
+    let key = std.bytes.of_str("CFBundleShortVersionString")
+    let pos = match find_bytes(data, key.view_of()) {
+        .Some(p) => p,
+        .None => return .None,
+    }
+    let ob = std.bytes.of_str("<string>")
+    let open = match find_bytes_from(data, ob.view_of(), pos) {
+        .Some(p) => p,
+        .None => return .None,
+    }
+    let start = open + 8
+    let cb = std.bytes.of_str("</string>")
+    let close = match find_bytes_from(data, cb.view_of(), start) {
+        .Some(p) => p,
+        .None => return .None,
+    }
+    let raw = bytes_to_str(data, start, close)
+    let t = trim_ws(raw)
+    match parse_version_parts(t.clone()) {
+        .Some(_) => .Some(t),
+        .None => .None,
+    }
+}
+
+pub fn extract_json_version(data: [u8]) -> Option<str> {
+    let nb = std.bytes.of_str("\"version\"")
+    let n = data.len()
+    loop (from: u64 = 0) {
+        if from >= n { break .None }
+        let pos = match find_bytes_from(data, nb.view_of(), from) {
+            .Some(p) => p,
+            .None => break .None,
+        }
+        let i = loop (k: u64 = pos + nb.len()) {
+            if k >= n { break n }
+            let b = data[k]
+            if b == 58 || b == 32 || b == 9 || b == 10 || b == 13 { continue(k + 1) }
+            break k
+        }
+        if i < n && data[i] == 34 {
+            let start = i + 1
+            match read_version_at(data, start) {
+                .Some(v) => {
+                    let endpos = start + v.len()
+                    if endpos < n && data[endpos] == 34 { break .Some(v) }
+                }
+                .None => {},
+            }
+        }
+        continue(pos + 1)
+    }
+}
+
+pub fn version_from_path_segment(path: str) -> Option<str> {
+    let prefixes = ["app-", "claude-desktop-", "claude-"]
+    for p in prefixes {
+        match find_str_from(path, p, 0) {
+            .Some(pos) => {
+                let plen = std.bytes.of_str(p).len()
+                match read_version_from_str_at(path, pos + plen) {
+                    .Some(v) => return .Some(v),
+                    .None => {},
+                }
+            }
+            .None => {},
+        }
+    }
+    .None
+}
+
+pub fn check_version(ctx: Ctx) -> Check needs { std.sys.Fs } {
+    let c = make_check(5, "installed_version", "Installed Claude Desktop version")
+    let any_install: bool = false
+    let any_affected: bool = false
+    let any_clean: bool = false
+    let any_unknown: bool = false
+    for i in 0..ctx.resources_dirs.len() {
+        let res = ctx.resources_dirs[i].clone()
+        let par = std.path.parent(res.clone()) ?? ""
+        let plist = if par.len() > 0 { std.path.join(par, "Info.plist") } else { "".clone() }
+        let pkg = std.path.join(res.clone(), "package.json")
+        let asar = std.path.join(res.clone(), "app.asar")
+        let install_like = is_file(asar.clone()) || is_file(pkg.clone()) || (plist.len() > 0 && is_file(plist.clone())) || is_file(std.path.join(res.clone(), "ion-dist.asar")) || is_file(std.path.join(res.clone(), "umber-finch.bin"))
+        if !install_like { continue }
+        any_install = true
+        let ver: str = ""
+        let src: str = ""
+        if plist.len() > 0 && is_file(plist.clone()) {
+            match read_opt(plist.clone()) {
+                .Some(data) => {
+                    match extract_plist_version(data) {
+                        .Some(v) => { ver = v; src = "Contents/Info.plist".clone() },
+                        .None => c.notes.push(cat("Info.plist present but no CFBundleShortVersionString: ", plist.clone())),
+                    }
+                }
+                .None => {
+                    c.inconclusive = true
+                    c.notes.push(cat("could not read Info.plist: ", plist.clone()))
+                },
+            }
+        }
+        if ver.len() == 0 {
+            match version_from_path_segment(res.clone()) {
+                .Some(v) => { ver = v; src = "install path segment".clone() },
+                .None => {},
+            }
+        }
+        if ver.len() == 0 && is_file(pkg.clone()) {
+            match read_opt(pkg.clone()) {
+                .Some(data) => {
+                    match extract_json_version(data) {
+                        .Some(v) => { ver = v; src = "resources/package.json".clone() },
+                        .None => {},
+                    }
+                }
+                .None => {
+                    c.inconclusive = true
+                    c.notes.push(cat("could not read package.json: ", pkg.clone()))
+                },
+            }
+        }
+        if ver.len() == 0 && is_file(asar.clone()) {
+            match read_opt(asar.clone()) {
+                .Some(data) => {
+                    match extract_json_version(data) {
+                        .Some(v) => { ver = v; src = "app.asar (heuristic)".clone() },
+                        .None => {},
+                    }
+                }
+                .None => {
+                    c.inconclusive = true
+                    c.notes.push(cat("could not read app.asar: ", asar.clone()))
+                },
+            }
+        }
+        if ver.len() > 0 {
+            let vd = classify_version(ver.clone())
+            if vd == "AFFECTED" { any_affected = true }
+            else if vd == "CLEAN" { any_clean = true }
+            else if vd == "UNKNOWN" { any_unknown = true }
+            let detail = "version $ver (from $src) — $vd"
+            let ev = make_evidence("install", res.clone(), 0, "".clone(), detail)
+            c.evidence.push(ev)
+        } else {
+            any_unknown = true
+            let ev = make_evidence("install", res.clone(), 0, "".clone(), "installed app found but version could not be determined".clone())
+            c.evidence.push(ev)
+            c.notes.push(cat("version unknown for: ", res.clone()))
+        }
+    }
+    c.notes.push("Published affected: 19.28495.x, 19.39161.0-.7, 19.56994.x, 20.3155.0/.1 (+ 20.5529.0 Windows reported); clean: 19.39161.8+ / 20.3155.2+.".clone())
+    if any_affected {
+        c.verdict = "AFFECTED".clone()
+        c.plain = "Installed Claude Desktop version is in the published affected range.".clone()
+    } else if any_unknown {
+        c.verdict = "UNKNOWN".clone()
+        c.plain = "Claude Desktop installation found, but its version is not classifiable from the published lists.".clone()
+        if !any_install { c.verdict = "NOT FOUND".clone() }
+    } else if any_clean {
+        c.verdict = "CLEAN".clone()
+        c.plain = "Installed Claude Desktop version is outside the published affected ranges (clean).".clone()
+    } else {
+        c.plain = "No Claude Desktop installation detected.".clone()
+    }
+    c
+}
+
+pub fn check_glistening(ctx: Ctx) -> Check needs { std.sys.Fs } {
+    let c = make_check(6, "glistening_summit", "Glistening Summit (web code + Local Storage)")
+    let any_string: bool = false
+    let any_next: bool = false
+    let any_last: bool = false
+    for i in 0..ctx.resources_dirs.len() {
+        let res = ctx.resources_dirs[i].clone()
+        let ion = std.path.join(res.clone(), "ion-dist.asar")
+        if !is_file(ion.clone()) { continue }
+        match stat_opt(ion.clone()) {
+            .Some(st) => {
+                match read_opt(ion.clone()) {
+                    .Some(data) => {
+                        let s1 = contains_str(data, "cai_glistening_summit")
+                        let s2 = contains_str(data, "SendBrowserReport")
+                        let s3 = contains_str(data, "device_check_token")
+                        if s1 || s2 || s3 {
+                            any_string = true
+                            let detail = "ion-dist.asar strings: cai_glistening_summit=$s1, SendBrowserReport=$s2, device_check_token=$s3"
+                            let ev = make_evidence("ion_dist_asar", ion.clone(), st.len, fmt_timestamp(st.modified), detail)
+                            c.evidence.push(ev)
+                        } else if ctx.verbose {
+                            c.notes.push(cat("scanned ion-dist.asar, none of the 3 strings present: ", ion.clone()))
+                        }
+                    }
+                    .None => {
+                        c.inconclusive = true
+                        c.notes.push(cat("could not read ion-dist.asar: ", ion.clone()))
+                    },
+                }
+            }
+            .None => {
+                c.inconclusive = true
+                c.notes.push(cat("could not stat ion-dist.asar: ", ion.clone()))
+            },
+        }
+    }
+    let next_key = "cai_glistening_summit.next"
+    let last_key = "cai_glistening_summit.last"
+    let next_b = std.bytes.of_str(next_key)
+    let last_b = std.bytes.of_str(last_key)
+    for i in 0..ctx.data_dirs.len() {
+        let dd = ctx.data_dirs[i].clone()
+        let storage = std.path.join(dd, "Local Storage/leveldb")
+        if !is_dir(storage.clone()) { continue }
+        match list_opt(storage.clone()) {
+            .Some(entries) => {
+                for e in entries {
+                    if e.kind != std.sys.FileKind.File { continue }
+                    let p = std.path.join(storage.clone(), e.name)
+                    match stat_opt(p.clone()) {
+                        .Some(st) => {
+                            match read_opt(p.clone()) {
+                                .Some(data) => {
+                                    let fnxt = contains_bytes(data, next_b.view_of())
+                                    let flst = contains_bytes(data, last_b.view_of())
+                                    if fnxt || flst {
+                                        let dn = if fnxt {
+                                            any_next = true
+                                            let pos = find_bytes(data, next_b.view_of()) ?? 0
+                                            let tmsg = match epoch_ms_near(data, pos + next_b.len(), 64) {
+                                                .Some(ms) => cat(" (timestamp ", cat(fmt_epoch_ms(ms), ")")),
+                                                .None => " (timestamp not readable)".clone(),
+                                            }
+                                            cat(cat("cai_glistening_summit.next (STARTED)", tmsg.clone()), "")
+                                        } else { "".clone() }
+                                        let dl = if flst {
+                                            any_last = true
+                                            let pos = find_bytes(data, last_b.view_of()) ?? 0
+                                            let tmsg = match epoch_ms_near(data, pos + last_b.len(), 64) {
+                                                .Some(ms) => cat(" (timestamp ", cat(fmt_epoch_ms(ms), ")")),
+                                                .None => " (timestamp not readable)".clone(),
+                                            }
+                                            cat("cai_glistening_summit.last (PREPARED A REPORT)", tmsg.clone())
+                                        } else { "".clone() }
+                                        let detail = if dn.len() > 0 && dl.len() > 0 { cat(cat(dn, "; "), dl) } else if dn.len() > 0 { dn } else { dl }
+                                        let ev = make_evidence("local_storage_marker", p.clone(), st.len, fmt_timestamp(st.modified), detail)
+                                        c.evidence.push(ev)
+                                    } else if ctx.verbose {
+                                        c.notes.push(cat("scanned Local Storage file, no markers: ", p.clone()))
+                                    }
+                                }
+                                .None => {
+                                    c.inconclusive = true
+                                    c.notes.push(cat("could not read Local Storage file: ", p.clone()))
+                                },
+                            }
+                        }
+                        .None => {
+                            c.inconclusive = true
+                            c.notes.push(cat("could not stat Local Storage file: ", p.clone()))
+                        },
+                    }
+                }
+            }
+            .None => {
+                c.inconclusive = true
+                c.notes.push(cat("could not list Local Storage leveldb dir: ", storage.clone()))
+            },
+        }
+    }
+    c.notes.push("Local Storage values are NEVER printed (they can contain account IDs / tokens); only marker key names and a readable timestamp are shown.".clone())
+    if any_last {
+        c.verdict = "PREPARED A REPORT".clone()
+        c.trace = true
+        c.plain = "Local Storage contains cai_glistening_summit.last — a report was prepared (SSO login step). This alone does not show the server accepted it.".clone()
+    } else if any_next {
+        c.verdict = "STARTED".clone()
+        c.trace = true
+        c.plain = "Local Storage contains cai_glistening_summit.next — the web-code fingerprinter was started/scheduled.".clone()
+    } else if any_string {
+        c.verdict = "FOUND".clone()
+        c.trace = true
+        c.plain = "Glistening Summit strings were found in ion-dist.asar (web code fingerprinter present in installed web code).".clone()
+    } else {
+        c.plain = "No Glistening Summit strings in ion-dist.asar and no Local Storage markers found.".clone()
+    }
+    c
+}
+
+pub fn check_sift(ctx: Ctx) -> Check needs { std.sys.Fs } {
+    let c = make_check(7, "sift_cache", "Sift cached requests")
+    let total_cdn: u64 = 0
+    let total_sift: u64 = 0
+    let files: u64 = 0
+    let bytes: u64 = 0
+    for i in 0..ctx.cache_roots.len() {
+        let cr = ctx.cache_roots[i].clone()
+        let fs = Vec.new<str>()
+        let errs = Vec.new<str>()
+        walk_files(cr, 12, mut fs, mut errs)
+        for j in 0..errs.len() {
+            c.inconclusive = true
+            c.notes.push(cat("could not read cache path: ", errs[j].clone()))
+        }
+        for j in 0..fs.len() {
+            let f = fs[j].clone()
+            match stat_opt(f.clone()) {
+                .Some(st) => {
+                    match read_opt(f.clone()) {
+                        .Some(data) => {
+                            files = files + 1
+                            bytes = bytes + st.len
+                            let cdn = count_str(data, "s-cdn.anthropic.com")
+                            let sift = count_str(data, "Sift")
+                            total_cdn = total_cdn + cdn
+                            total_sift = total_sift + sift
+                            if cdn + sift > 0 {
+                                let detail = "cached references: s-cdn.anthropic.com x$cdn; Sift x$sift"
+                                let ev = make_evidence("cache_match", f.clone(), st.len, fmt_timestamp(st.modified), detail)
+                                c.evidence.push(ev)
+                            }
+                        }
+                        .None => {
+                            c.inconclusive = true
+                            c.notes.push(cat("could not read cache file: ", f.clone()))
+                        },
+                    }
+                }
+                .None => {
+                    c.inconclusive = true
+                    c.notes.push(cat("could not stat cache file: ", f.clone()))
+                },
+            }
+        }
+    }
+    c.notes.push("Counts only — no URLs, chat titles, or account IDs are ever printed. Claude clears older cache entries, so absence does not prove Sift never ran.".clone())
+    let total = total_cdn + total_sift
+    if total > 0 {
+        c.verdict = "FOUND".clone()
+        c.trace = true
+        c.plain = "Found cached references in Claude's Cache folder: s-cdn.anthropic.com x$total_cdn, Sift x$total_sift across $files file(s) ($bytes bytes scanned).".clone()
+    } else {
+        c.plain = "No cached references to s-cdn.anthropic.com or Sift found ($files file(s), $bytes bytes scanned).".clone()
+    }
+    c
+}
+
+pub fn check_manifests(ctx: Ctx) -> Check needs { std.sys.Fs } {
+    let c = make_check(8, "browser_bridge_manifests", "Browser bridge Native Messaging manifests")
+    let count: u64 = 0
+    for i in 0..ctx.manifests.len() {
+        let label = ctx.manifests[i].label.clone()
+        let mp = ctx.manifests[i].path.clone()
+        if is_file(mp.clone()) {
+            match stat_opt(mp.clone()) {
+                .Some(st) => {
+                    let detail = "browser bridge manifest ($label)".clone()
+                    let ev = make_evidence("native_messaging_manifest", mp.clone(), st.len, fmt_timestamp(st.modified), detail)
+                    c.evidence.push(ev)
+                    count = count + 1
+                }
+                .None => {
+                    if path_exists(mp.clone()) {
+                        c.inconclusive = true
+                        c.notes.push(cat("could not stat manifest: ", mp.clone()))
+                    }
+                },
+            }
+        }
+    }
+    c.notes.push("Windows registry NativeMessagingHosts check is NOT in v1 (file check only; documented stretch goal).".clone())
+    if count > 0 {
+        c.verdict = "FOUND".clone()
+        c.trace = true
+        c.plain = "Found $count browser bridge Native Messaging manifest(s) named com.anthropic.claude_browser_extension.json.".clone()
+    } else {
+        c.plain = "No com.anthropic.claude_browser_extension.json manifest found in the scanned browser NativeMessagingHosts locations (Windows: Claude/ChromeNativeHost).".clone()
+    }
+    c
+}
+
+pub fn run_checks(ctx: Ctx) -> Vec<Check> needs { std.sys.Fs } {
+    let out = Vec.new<Check>()
+    out.push(check_binary(ctx))
+    out.push(check_markers(ctx))
+    out.push(check_logs(ctx))
+    out.push(check_fcache(ctx))
+    out.push(check_version(ctx))
+    out.push(check_glistening(ctx))
+    out.push(check_sift(ctx))
+    out.push(check_manifests(ctx))
+    out
+}

@@ -1,0 +1,1 @@
+{"name":"com.anthropic.claude_browser_extension","description":"fixture manifest","path":"/tmp/finchscan-fixture-host","type":"stdio","allowed_origins":["chrome-extension://fixture/"]}

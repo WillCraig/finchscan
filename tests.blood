@@ -1,0 +1,240 @@
+namespace finchscan
+
+pub fn fixture_root(layout: str, scenario: str) -> str {
+    cat(cat("tests/fixtures/", layout), cat("/", scenario))
+}
+
+pub fn check_fixture_clean(layout: str) needs { std.sys.Fs } {
+    let root = fixture_root(layout, "clean")
+    let ctx = build_ctx(root, true, false)
+    let checks = run_checks(ctx)
+    let sum = summarize(checks)
+    assert sum.code == 1
+    assert sum.result == "NO TRACES FOUND"
+    assert ctx.layouts.len() == 1
+    assert ctx.layouts[0] == layout
+    assert checks[0].verdict == "NOT FOUND"
+    assert checks[1].verdict == "NOT FOUND"
+    assert checks[2].verdict == "NOT FOUND"
+    assert checks[2].cov_covered == true
+    assert checks[3].verdict == "NOT FOUND"
+    assert checks[4].verdict == "CLEAN"
+    assert checks[5].verdict == "NOT FOUND"
+    assert checks[6].verdict == "NOT FOUND"
+    assert checks[7].verdict == "NOT FOUND"
+    let human = render_human(ctx, checks, sum)
+    assert human.contains("Exit code: 1")
+    assert human.contains("NO TRACES FOUND")
+}
+
+pub fn check_fixture_started(layout: str) needs { std.sys.Fs } {
+    let root = fixture_root(layout, "started")
+    let ctx = build_ctx(root, true, false)
+    let checks = run_checks(ctx)
+    let sum = summarize(checks)
+    assert sum.code == 0
+    assert sum.result == "TRACES FOUND"
+    assert ctx.layouts.len() == 1
+    assert ctx.layouts[0] == layout
+    assert checks[0].verdict == "FOUND"
+    assert checks[0].evidence.len() == 1
+    assert checks[1].verdict == "STARTED"
+    assert checks[1].evidence.len() == 1
+    assert checks[2].verdict == "NOT FOUND"
+    assert checks[2].cov_covered == true
+    assert checks[4].verdict == "AFFECTED"
+    assert checks[5].verdict == "NOT FOUND"
+    assert checks[7].verdict == "NOT FOUND"
+    let bin_path = checks[0].evidence[0].path.clone()
+    let data = read_opt(bin_path) ?? Vec.new<u8>()
+    assert checks[0].evidence[0].size == data.len()
+    assert checks[0].evidence[0].sha256 == sha256_hex(data.view_of())
+    assert checks[0].evidence[0].sha256.len() == 64
+    let human = render_human(ctx, checks, sum)
+    let json = render_json(ctx, checks, sum)
+    assert human.contains("STARTED")
+    assert !human.contains("FIXTURE_SECRET_ACCOUNT_HASH_DO_NOT_PRINT")
+    assert !human.contains("FIXTURE_SECRET_TOKEN_DO_NOT_PRINT")
+    assert !json.contains("FIXTURE_SECRET_ACCOUNT_HASH_DO_NOT_PRINT")
+    assert !json.contains("FIXTURE_SECRET_TOKEN_DO_NOT_PRINT")
+}
+
+pub fn check_fixture_ran(layout: str) needs { std.sys.Fs } {
+    let root = fixture_root(layout, "ran")
+    let ctx = build_ctx(root, true, false)
+    let checks = run_checks(ctx)
+    let sum = summarize(checks)
+    assert sum.code == 0
+    assert checks[0].verdict == "NOT FOUND"
+    assert checks[1].verdict == "RAN"
+    assert checks[1].evidence.len() == 2
+    assert checks[2].verdict == "RAN"
+    assert checks[2].evidence.len() == 1
+    assert checks[2].cov_covered == true
+    assert checks[3].verdict == "FOUND"
+    assert checks[3].evidence.len() == 1
+    assert checks[3].evidence[0].detail.contains("4002574122")
+    assert checks[4].verdict == "AFFECTED"
+    let human = render_human(ctx, checks, sum)
+    let json = render_json(ctx, checks, sum)
+    assert human.contains("RAN")
+    assert human.contains("worker forked")
+    assert !human.contains("FIXTURE_SECRET_ACCOUNT_HASH_DO_NOT_PRINT")
+    assert !human.contains("FIXTURE_SECRET_TOKEN_DO_NOT_PRINT")
+    assert !json.contains("FIXTURE_SECRET_ACCOUNT_HASH_DO_NOT_PRINT")
+    assert !json.contains("FIXTURE_SECRET_TOKEN_DO_NOT_PRINT")
+}
+
+pub fn check_fixture_asars(layout: str) needs { std.sys.Fs } {
+    let root = fixture_root(layout, "asars")
+    let ctx = build_ctx(root, true, false)
+    let checks = run_checks(ctx)
+    let sum = summarize(checks)
+    assert sum.code == 0
+    assert checks[0].verdict == "FOUND"
+    assert checks[0].evidence.len() == 1
+    assert checks[0].evidence[0].kind == "asar_string"
+    assert checks[0].evidence[0].detail.contains("2 time(s)")
+    assert checks[4].verdict == "CLEAN"
+    assert checks[5].verdict == "PREPARED A REPORT"
+    assert checks[5].evidence.len() == 2
+    assert checks[5].evidence[0].kind == "ion_dist_asar"
+    assert checks[5].evidence[0].detail.contains("cai_glistening_summit=true")
+    assert checks[5].evidence[0].detail.contains("SendBrowserReport=true")
+    assert checks[5].evidence[0].detail.contains("device_check_token=true")
+    assert checks[5].evidence[1].kind == "local_storage_marker"
+    assert checks[5].evidence[1].detail.contains("cai_glistening_summit.next")
+    assert checks[5].evidence[1].detail.contains("cai_glistening_summit.last")
+    assert checks[5].evidence[1].detail.contains("timestamp 2026-12-11")
+    assert checks[6].verdict == "FOUND"
+    assert checks[6].evidence.len() == 1
+    assert checks[6].evidence[0].detail.contains("s-cdn.anthropic.com x1")
+    let human = render_human(ctx, checks, sum)
+    let json = render_json(ctx, checks, sum)
+    assert human.contains("PREPARED A REPORT")
+    assert !human.contains("FIXTURE_SECRET_VALUE_NEXT")
+    assert !human.contains("FIXTURE_SECRET_VALUE_LAST")
+    assert !human.contains("FIXTURE_SECRET_CHAT_TITLE")
+    assert !human.contains("FIXTURE_SECRET_ACCOUNT")
+    assert !human.contains("images/abc")
+    assert !json.contains("FIXTURE_SECRET_VALUE_NEXT")
+    assert !json.contains("FIXTURE_SECRET_VALUE_LAST")
+    assert !json.contains("FIXTURE_SECRET_CHAT_TITLE")
+    assert !json.contains("images/abc")
+}
+
+pub fn check_fixture_manifest(layout: str) needs { std.sys.Fs } {
+    let root = fixture_root(layout, "manifest")
+    let ctx = build_ctx(root, true, false)
+    let checks = run_checks(ctx)
+    let sum = summarize(checks)
+    assert sum.code == 0
+    assert ctx.layouts.len() == 1
+    assert ctx.layouts[0] == layout
+    assert checks[0].verdict == "NOT FOUND"
+    assert checks[1].verdict == "NOT FOUND"
+    assert checks[7].verdict == "FOUND"
+    assert checks[7].evidence.len() == 1
+    assert checks[7].evidence[0].path.ends_with("com.anthropic.claude_browser_extension.json")
+    assert checks[2].inconclusive == true
+    let human = render_human(ctx, checks, sum)
+    assert human.contains("INCONCLUSIVE")
+}
+
+pub fn check_fixture_nologs(layout: str) needs { std.sys.Fs } {
+    let root = fixture_root(layout, "nologs")
+    let ctx = build_ctx(root, true, false)
+    let checks = run_checks(ctx)
+    let sum = summarize(checks)
+    assert sum.code == 2
+    assert sum.result == "INCONCLUSIVE"
+    assert checks[2].inconclusive == true
+    assert checks[2].cov_covered == false
+    assert checks[4].verdict == "CLEAN"
+    let human = render_human(ctx, checks, sum)
+    let json = render_json(ctx, checks, sum)
+    assert human.contains("Exit code: 2")
+    assert human.contains("INCONCLUSIVE")
+    assert json.contains("\"exit_code\": 2")
+    assert json.contains("\"covered\": false")
+}
+
+test "clean fixtures (all 3 layouts) exit 1" {
+    provide { std.sys.Host } {
+        check_fixture_clean("macos")
+        check_fixture_clean("windows")
+        check_fixture_clean("linux")
+    }
+}
+
+test "started fixtures (all 3 layouts): bin + umber-finch.json = STARTED not RAN" {
+    provide { std.sys.Host } {
+        check_fixture_started("macos")
+        check_fixture_started("windows")
+        check_fixture_started("linux")
+    }
+}
+
+test "ran fixtures (all 3 layouts): umber-finch-3.json + worker forked = RAN" {
+    provide { std.sys.Host } {
+        check_fixture_ran("macos")
+        check_fixture_ran("windows")
+        check_fixture_ran("linux")
+    }
+}
+
+test "asars fixtures (all 3 layouts): app.asar + ion-dist.asar + glistening markers + sift" {
+    provide { std.sys.Host } {
+        check_fixture_asars("macos")
+        check_fixture_asars("windows")
+        check_fixture_asars("linux")
+    }
+}
+
+test "manifest fixtures (all 3 layouts): browser bridge manifest flagged" {
+    provide { std.sys.Host } {
+        check_fixture_manifest("macos")
+        check_fixture_manifest("windows")
+        check_fixture_manifest("linux")
+    }
+}
+
+test "nologs fixtures (all 3 layouts): clean tree without logs = INCONCLUSIVE exit 2" {
+    provide { std.sys.Host } {
+        check_fixture_nologs("macos")
+        check_fixture_nologs("windows")
+        check_fixture_nologs("linux")
+    }
+}
+
+test "json is well formed shape" {
+    provide { std.sys.Host } {
+        let root = fixture_root("linux", "asars")
+        let ctx = build_ctx(root, true, false)
+        let checks = run_checks(ctx)
+        let sum = summarize(checks)
+        let json = render_json(ctx, checks, sum)
+        assert json.starts_with("{")
+        assert json.ends_with("}\n")
+        assert json.contains("\"tool\": \"finchscan\"")
+        assert json.contains("\"result\": \"TRACES FOUND\"")
+        assert json.contains("\"exit_code\": 0")
+        assert json.contains("\"log_coverage\"")
+        assert json.contains("\"installed_version\"")
+        assert json.contains("\"sha256\": \"")
+    }
+}
+
+test "install version sources" {
+    let plist = std.bytes.of_str("<plist><key>CFBundleShortVersionString</key><string>20.3155.1</string></plist>")
+    let v1 = extract_plist_version(plist.view_of())
+    assert v1.is_some()
+    assert (v1 ?? "x".clone()) == "20.3155.1"
+    let js = std.bytes.of_str("{\"name\":\"Claude\",\"version\":\"20.10192.1\"}")
+    let v2 = extract_json_version(js.view_of())
+    assert v2.is_some()
+    assert (v2 ?? "x".clone()) == "20.10192.1"
+    let pv = version_from_path_segment("/x/AnthropicClaude/app-20.3155.1/resources")
+    assert pv.is_some()
+    assert (pv ?? "x".clone()) == "20.3155.1"
+}

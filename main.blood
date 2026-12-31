@@ -1,0 +1,457 @@
+namespace finchscan
+
+pub struct Args {
+    json: bool,
+    verbose: bool,
+    root: str,
+    has_root: bool,
+    help: bool,
+    show_version: bool,
+    error: str,
+}
+
+pub struct Summary {
+    result: str,
+    code: u8,
+    headline: str,
+    reasons: Vec<str>,
+}
+
+pub fn version_text() -> str {
+    "0.1.0".clone()
+}
+
+pub fn usage_text() -> str {
+    r#"
+finchscan 0.1.0 - read-only, offline Claude Desktop device-check trace scanner
+
+USAGE:
+  finchscan [--json] [--root <dir>] [--verbose]
+  finchscan --help | --version
+
+FLAGS:
+  --json        machine-readable JSON output (nothing else on stdout)
+  --root <dir>  scan <dir> as a synthetic home/filesystem tree; detects
+                macOS, Windows and Linux Claude layouts under it
+  --verbose     show every candidate path examined
+  --help, -h    show this help
+  --version, -V show version
+
+EXIT CODES:
+  0  at least one trace found
+  1  all checks ran and found nothing (logs cover Dec 15-27, 2026)
+  2  nothing found, but at least one check could not fully run; or usage error
+
+Read-only and offline: no network calls, no writes. Marker file contents,
+Local Storage values, cache contents (account-ID hashes, device tokens, chat
+titles, URLs) are NEVER printed. Finding umber-finch.bin or umber-finch.json
+alone does NOT prove data was collected. Claude Code CLI is not implicated.
+"#.clone()
+}
+
+pub fn parse_args() -> Args needs { std.sys.Env } {
+    let a = Args {
+        json: false,
+        verbose: false,
+        root: "",
+        has_root: false,
+        help: false,
+        show_version: false,
+        error: "",
+    }
+    loop (i: u64 = 0) {
+        let arg = match std.sys.Env.arg(i) {
+            .Some(s) => s,
+            .None => break,
+        }
+        if arg == "--json" {
+            a.json = true
+            continue(i + 1)
+        } else if arg == "--verbose" {
+            a.verbose = true
+            continue(i + 1)
+        } else if arg == "--help" || arg == "-h" {
+            a.help = true
+            continue(i + 1)
+        } else if arg == "--version" || arg == "-V" {
+            a.show_version = true
+            continue(i + 1)
+        } else if arg == "--root" {
+            match std.sys.Env.arg(i + 1) {
+                .Some(v) => {
+                    if v.len() == 0 {
+                        a.error = "--root requires a non-empty directory".clone()
+                        break
+                    }
+                    a.root = v
+                    a.has_root = true
+                    continue(i + 2)
+                }
+                .None => {
+                    a.error = "--root requires a directory argument".clone()
+                    break
+                },
+            }
+        } else if arg.starts_with("--root=") {
+            let v = arg[7..arg.len()].clone()
+            if v.len() == 0 {
+                a.error = "--root requires a non-empty directory".clone()
+                break
+            }
+            a.root = v
+            a.has_root = true
+            continue(i + 1)
+        } else if arg.starts_with("-") {
+            a.error = cat("unknown flag: ", arg)
+            break
+        } else {
+            a.error = cat("unexpected argument: ", arg)
+            break
+        }
+    }
+    a
+}
+
+pub fn out_text(s: str) -> bool needs { std.sys.Stdio } {
+    let r = try { std.sys.Stdio.write_out(s)? }
+    match r {
+        .Ok(_) => true,
+        .Err(_) => false,
+    }
+}
+
+pub fn summarize(checks: [Check]) -> Summary {
+    let any_trace: bool = false
+    let any_incon: bool = false
+    let reasons = Vec.new<str>()
+    for i in 0..checks.len() {
+        let c = checks[i]
+        if c.trace { any_trace = true }
+        if c.inconclusive {
+            any_incon = true
+            if c.id == 3 {
+                reasons.push("log coverage does not cover Dec 15-27, 2026".clone())
+            } else {
+                reasons.push("check ${c.id} (${c.title}) could not fully run".clone())
+            }
+        }
+    }
+    if any_trace {
+        let parts = Vec.new<str>()
+        if checks[0].trace { parts.push("Umber Finch binary FOUND".clone()) }
+        if checks[1].verdict != "NOT FOUND" { parts.push("Umber Finch ${checks[1].verdict}") }
+        if checks[2].trace { parts.push("Umber Finch worker forked in logs (RAN)".clone()) }
+        if checks[5].trace { parts.push("Glistening Summit ${checks[5].verdict}") }
+        if checks[6].trace { parts.push("Sift cached requests FOUND".clone()) }
+        if checks[7].trace { parts.push("browser bridge manifest FOUND".clone()) }
+        let joined = std.text.join(parts, "; ")
+        let head = if joined.len() > 0 { cat(joined, ".") } else { "trace found.".clone() }
+        return Summary {
+            result: "TRACES FOUND".clone(),
+            code: 0,
+            headline: head,
+            reasons: reasons,
+        }
+    }
+    if any_incon {
+        let rj = std.text.join(reasons, "; ")
+        let n = reasons.len()
+        let head = "no traces found, but $n check(s) could not fully run: $rj."
+        return Summary {
+            result: "INCONCLUSIVE".clone(),
+            code: 2,
+            headline: head,
+            reasons: reasons,
+        }
+    }
+    Summary {
+        result: "NO TRACES FOUND".clone(),
+        code: 1,
+        headline: "all checks ran and log coverage covers Dec 15-27, 2026.".clone(),
+        reasons: reasons,
+    }
+}
+
+pub fn repeat_char(ch: str, n: u64) -> str {
+    let out = std.bytes.Bytes.with_capacity(n * ch.len())
+    for _ in 0..n {
+        out.push_str(ch)
+    }
+    out.to_str() catch { _ => "" }
+}
+
+pub fn kind_label(kind: str) -> str {
+    if kind == "loose_bin" { "LOOSE ".clone() }
+    else if kind == "asar_string" { "ASAR  ".clone() }
+    else if kind == "marker_file" { "MARKER".clone() }
+    else if kind == "log_match" { "LOG   ".clone() }
+    else if kind == "fcache" { "FCACHE".clone() }
+    else if kind == "install" { "APP   ".clone() }
+    else if kind == "ion_dist_asar" { "WEB   ".clone() }
+    else if kind == "local_storage_marker" { "LEVELDB".clone() }
+    else if kind == "cache_match" { "CACHE ".clone() }
+    else if kind == "native_messaging_manifest" { "MANIFEST".clone() }
+    else { upper_ascii(kind) }
+}
+
+pub fn render_evidence(mut out: std.bytes.Bytes, ev: Evidence) {
+    out.push_str("    ${kind_label(ev.kind)}  ${ev.path}\n")
+    if ev.kind == "install" {
+        out.push_str("           ${ev.detail}\n")
+        return
+    }
+    if ev.kind == "loose_bin" {
+        out.push_str("           size ${ev.size} bytes, mtime ${ev.mtime}\n")
+        out.push_str("           sha256 ${ev.sha256}\n")
+        out.push_str("           ${ev.detail}\n")
+    } else {
+        if ev.size > 0 || ev.mtime.len() > 0 {
+            out.push_str("           size ${ev.size} bytes, mtime ${ev.mtime}\n")
+        }
+        if ev.sha256.len() > 0 {
+            out.push_str("           sha256 ${ev.sha256}\n")
+        }
+        out.push_str("           ${ev.detail}\n")
+    }
+}
+
+pub fn render_check(mut out: std.bytes.Bytes, c: Check, verbose: bool) {
+    let base = "[${c.id}] ${c.title} "
+    let target: u64 = 64
+    let dots = if base.len() + c.verdict.len() + 2 < target {
+        target - base.len() - c.verdict.len() - 1
+    } else {
+        2
+    }
+    out.push_str("${base}${repeat_char(".", dots)} ${c.verdict}\n")
+    for i in 0..c.evidence.len() {
+        render_evidence(mut out, c.evidence[i])
+    }
+    if c.id == 3 {
+        out.push_str("    Log coverage: ${c.cov_msg}\n")
+    }
+    for i in 0..c.notes.len() {
+        let note = c.notes[i]
+        if verbose || note.starts_with("!") || note.starts_with("Marker file contents") || note.starts_with("Local Storage values") || note.starts_with("Counts only") || note.starts_with("Meaning:") || note.starts_with("Published affected") || note.starts_with("STARTED does not") || note.starts_with("Windows registry") || note.starts_with("log files scanned") || note.starts_with("no Claude resources") || note.starts_with("switch 4002574122") || note.starts_with("An fcache") || note.starts_with("fcache present") || note.starts_with("could not") || note.starts_with("Info.plist") || note.starts_with("version unknown") || note.starts_with("scanned") {
+            out.push_str("    ${note}\n")
+        }
+    }
+    out.push_str("\n")
+}
+
+pub fn render_human(ctx: Ctx, checks: [Check], sum: Summary) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("finchscan 0.1.0 - read-only, offline Claude Desktop trace scanner\n")
+    if ctx.root_mode {
+        out.push_str("Scan root: ${ctx.home} (--root)")
+    } else {
+        out.push_str("Host scan: ${ctx.home}")
+    }
+    let layouts = if ctx.layouts.len() > 0 { std.text.join(ctx.layouts, ", ") } else { "none".clone() }
+    out.push_str("   Layouts detected: $layouts\n")
+    if ctx.verbose {
+        out.push_str("Verbose: scanned candidate notes: ${ctx.scanned.len()}\n")
+        for i in 0..ctx.scanned.len() {
+            out.push_str("  - ${ctx.scanned[i]}\n")
+        }
+    }
+    out.push_str("\n")
+    for i in 0..checks.len() {
+        render_check(mut out, checks[i], ctx.verbose)
+    }
+    out.push_str("RESULT: ${sum.result} - ${sum.headline}\n")
+    if sum.code == 0 {
+        out.push_str("Note: finding the .bin or umber-finch.json alone does NOT prove collection. Claude Code CLI is not implicated.\n")
+    } else if sum.code == 2 {
+        out.push_str("! INCONCLUSIVE: rotated or missing logs are NOT proof of clean. Do not read this as a clean bill of health.\n")
+    }
+    out.push_str("Exit code: ${sum.code}\n")
+    out.to_str() catch { _ => "" }
+}
+
+pub fn render_evidence_json(mut out: std.bytes.Bytes, ev: Evidence) {
+    out.push_str("        {\"kind\": \"${json_escape(ev.kind)}\", \"path\": \"${json_escape(ev.path)}\", \"size\": ${ev.size}, \"mtime\": \"${json_escape(ev.mtime)}\", \"sha256\": \"${json_escape(ev.sha256)}\", \"detail\": \"${json_escape(ev.detail)}\"}")
+}
+
+pub fn render_check_json(mut out: std.bytes.Bytes, c: Check) {
+    let inc = if c.inconclusive { "true" } else { "false" }
+    let tr = if c.trace { "true" } else { "false" }
+    out.push_str("    {\n")
+    out.push_str("      \"id\": ${c.id},\n")
+    out.push_str("      \"name\": \"${json_escape(c.name)}\",\n")
+    out.push_str("      \"title\": \"${json_escape(c.title)}\",\n")
+    out.push_str("      \"verdict\": \"${json_escape(c.verdict)}\",\n")
+    out.push_str("      \"inconclusive\": $inc,\n")
+    out.push_str("      \"trace\": $tr,\n")
+    out.push_str("      \"summary\": \"${json_escape(c.plain)}\",\n")
+    out.push_str("      \"evidence\": [")
+    if c.evidence.len() > 0 { out.push_str("\n") }
+    for i in 0..c.evidence.len() {
+        render_evidence_json(mut out, c.evidence[i])
+        if i + 1 < c.evidence.len() { out.push_str(",\n") } else { out.push_str("\n") }
+    }
+    out.push_str("      ],\n")
+    out.push_str("      \"notes\": [")
+    if c.notes.len() > 0 { out.push_str("\n") }
+    for i in 0..c.notes.len() {
+        out.push_str("        \"${json_escape(c.notes[i])}\"")
+        if i + 1 < c.notes.len() { out.push_str(",\n") } else { out.push_str("\n") }
+    }
+    out.push_str("      ]\n")
+    out.push_str("    }")
+}
+
+pub fn render_json(ctx: Ctx, checks: [Check], sum: Summary) -> str {
+    let out = std.bytes.Bytes.new()
+    let mode = if ctx.root_mode { "root" } else { "host" }
+    out.push_str("{\n")
+    out.push_str("  \"tool\": \"finchscan\",\n")
+    out.push_str("  \"version\": \"0.1.0\",\n")
+    out.push_str("  \"mode\": \"$mode\",\n")
+    out.push_str("  \"root\": \"${json_escape(ctx.home)}\",\n")
+    out.push_str("  \"layouts_detected\": [")
+    for i in 0..ctx.layouts.len() {
+        out.push_str("\"${json_escape(ctx.layouts[i])}\"")
+        if i + 1 < ctx.layouts.len() { out.push_str(", ") }
+    }
+    out.push_str("],\n")
+    out.push_str("  \"result\": \"${json_escape(sum.result)}\",\n")
+    out.push_str("  \"exit_code\": ${sum.code},\n")
+    out.push_str("  \"headline\": \"${json_escape(sum.headline)}\",\n")
+    out.push_str("  \"inconclusive_reasons\": [")
+    for i in 0..sum.reasons.len() {
+        out.push_str("\"${json_escape(sum.reasons[i])}\"")
+        if i + 1 < sum.reasons.len() { out.push_str(", ") }
+    }
+    out.push_str("],\n")
+    out.push_str("  \"checks\": [\n")
+    for i in 0..checks.len() {
+        render_check_json(mut out, checks[i])
+        if i + 1 < checks.len() { out.push_str(",\n") } else { out.push_str("\n") }
+    }
+    out.push_str("  ],\n")
+    let cov_covered = if checks[2].cov_covered { "true" } else { "false" }
+    let cov_warn = if checks[2].cov_covered { "".clone() } else { checks[2].cov_msg.clone() }
+    out.push_str("  \"log_coverage\": {\"covered\": $cov_covered, \"from\": \"${json_escape(checks[2].cov_from)}\", \"to\": \"${json_escape(checks[2].cov_to)}\", \"message\": \"${json_escape(checks[2].cov_msg)}\", \"warning\": \"${json_escape(cov_warn)}\"},\n")
+    out.push_str("  \"installed_version\": {\"verdict\": \"${json_escape(checks[4].verdict)}\", \"evidence\": [")
+    let vcount = checks[4].evidence.len()
+    for i in 0..vcount {
+        let ev = checks[4].evidence[i]
+        out.push_str("{\"path\": \"${json_escape(ev.path)}\", \"detail\": \"${json_escape(ev.detail)}\"}")
+        if i + 1 < vcount { out.push_str(", ") }
+    }
+    out.push_str("]}\n")
+    out.push_str("}\n")
+    out.to_str() catch { _ => "" }
+}
+
+pub fn run_cli() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Clock } {
+    let args = parse_args()
+    if args.help {
+        let ok = out_text(usage_text())
+        if ok { return 0 } else { return 2 }
+    }
+    if args.show_version {
+        let ok = out_text("finchscan 0.1.0\n")
+        if ok { return 0 } else { return 2 }
+    }
+    if args.error.len() > 0 {
+        std.sys.Stdio.eprintln(cat("finchscan: ", args.error.clone()))
+        return 2
+    }
+    let root_mode = args.has_root
+    let home: str = if root_mode {
+        args.root.clone()
+    } else {
+        match std.sys.Env.var("HOME") {
+            .Some(h) => h,
+            .None => match std.sys.Env.var("USERPROFILE") {
+                .Some(h) => h,
+                .None => {
+                    std.sys.Stdio.eprintln("finchscan: neither HOME nor USERPROFILE is set; use --root <dir>")
+                    return 2
+                },
+            },
+        }
+    }
+    if !is_dir(home.clone()) {
+        std.sys.Stdio.eprintln("finchscan: scan root is not a directory: ${home}")
+        return 2
+    }
+    let ctx = build_ctx(home, root_mode, args.verbose)
+    let checks = run_checks(ctx)
+    let sum = summarize(checks)
+    let text = if args.json { render_json(ctx, checks, sum) } else { render_human(ctx, checks, sum) }
+    let ok = out_text(text)
+    if !ok { return 2 }
+    sum.code
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        run_cli()
+    }
+}
+
+test "sha256 known vector" {
+    let b = std.bytes.of_str("abc")
+    assert sha256_hex(b.view_of()) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+}
+
+test "byte scan" {
+    let hay = std.bytes.of_str("xx hello umber-finch.bin yy umber-finch.bin")
+    assert count_str(hay.view_of(), "umber-finch.bin") == 2
+    assert contains_str(hay.view_of(), "hello")
+    assert !contains_str(hay.view_of(), "nope")
+}
+
+test "dates" {
+    let a = std.bytes.of_str("2026-12-10 start\n2026-12-31 end\n")
+    let r = minmax_dates(a.view_of())
+    assert r.0 == 20261210
+    assert r.1 == 20261231
+    assert date_str(r.0) == "2026-12-10"
+    let b = std.bytes.of_str("no dates here")
+    let r2 = minmax_dates(b.view_of())
+    assert r2.0 == 0
+}
+
+test "epoch near" {
+    let a = std.bytes.of_str("cai_glistening_summit.next 1797000000000 secretvalue")
+    let pos = find_bytes(a.view_of(), std.bytes.of_str("cai_glistening_summit.next").view_of())
+    assert pos.is_some()
+    let p: u64 = pos ?? 0
+    let ms = epoch_ms_near(a.view_of(), p + 26, 64)
+    assert ms.is_some()
+    let m: u64 = ms ?? 0
+    assert m == 1797000000000
+}
+
+test "json escape" {
+    assert json_escape("a\"b\\c") == "a\\\"b\\\\c"
+}
+
+test "version classification" {
+    assert classify_version("19.28495.1") == "AFFECTED"
+    assert classify_version("19.28495.9") == "AFFECTED"
+    assert classify_version("19.39161.0") == "AFFECTED"
+    assert classify_version("19.39161.7") == "AFFECTED"
+    assert classify_version("19.39161.8") == "CLEAN"
+    assert classify_version("19.56994.0") == "AFFECTED"
+    assert classify_version("19.56994.3") == "AFFECTED"
+    assert classify_version("20.3155.0") == "AFFECTED"
+    assert classify_version("20.3155.1") == "AFFECTED"
+    assert classify_version("20.3155.2") == "CLEAN"
+    assert classify_version("20.5529.0") == "AFFECTED"
+    assert classify_version("20.10192.1") == "CLEAN"
+    assert classify_version("20.3155.1.0") == "AFFECTED"
+    assert classify_version("1.2.3") == "UNKNOWN"
+    assert classify_version("bogus") == "UNKNOWN"
+}
+
+test "known builds" {
+    assert known_build(191337, "141b6234bb2e3268fba32ae5892e7c3b7ad53dddcb2d2e624c09720002818429") == "19.39161.4"
+    assert known_build(255597, "9f95cf5235891c154b92b2ab55afce0bc15e7ec924621aa1d5cce6fa2f3a3a08") == "20.3155.1"
+    assert known_build(191337, "deadbeef") == ""
+    assert known_build(12, "141b6234bb2e3268fba32ae5892e7c3b7ad53dddcb2d2e624c09720002818429") == ""
+}

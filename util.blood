@@ -1,0 +1,345 @@
+namespace finchscan
+
+pub fn hex_of(bytes: [u8]) -> str {
+    let digits = "0123456789abcdef"
+    let out = std.bytes.Bytes.with_capacity(bytes.len() * 2)
+    for b in bytes {
+        out.push_byte(digits.byte((b >> 4).to_u64()))
+        out.push_byte(digits.byte((b & 15).to_u64()))
+    }
+    out.to_str() catch { _ => "" }
+}
+
+pub fn sha256_hex(data: [u8]) -> str {
+    let d = std.crypto.sha256(data)
+    let arr: [u8; 32] = d
+    hex_of(arr)
+}
+
+pub fn cat(a: str, b: str) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str(a)
+    out.push_str(b)
+    out.to_str() catch { _ => "" }
+}
+
+pub fn find_bytes(hay: [u8], needle: [u8]) -> Option<u64> {
+    if needle.len() == 0 || hay.len() < needle.len() { return .None }
+    let last = hay.len() - needle.len()
+    loop (i: u64 = 0) {
+        if i > last { break .None }
+        let ok = loop (j: u64 = 0) {
+            if j >= needle.len() { break true }
+            if hay[i + j] != needle[j] { break false }
+            continue(j + 1)
+        }
+        if ok { break .Some(i) }
+        continue(i + 1)
+    }
+}
+
+pub fn count_occurrences(hay: [u8], needle: [u8]) -> u64 {
+    if needle.len() == 0 || hay.len() < needle.len() { return 0 }
+    let last = hay.len() - needle.len()
+    loop (i: u64 = 0, n: u64 = 0) {
+        if i > last { break n }
+        let ok = loop (j: u64 = 0) {
+            if j >= needle.len() { break true }
+            if hay[i + j] != needle[j] { break false }
+            continue(j + 1)
+        }
+        continue(i + 1, if ok { n + 1 } else { n })
+    }
+}
+
+pub fn contains_bytes(hay: [u8], needle: [u8]) -> bool {
+    find_bytes(hay, needle).is_some()
+}
+
+pub fn contains_str(hay: [u8], needle: str) -> bool {
+    let nb = std.bytes.of_str(needle)
+    contains_bytes(hay, nb.view_of())
+}
+
+pub fn count_str(hay: [u8], needle: str) -> u64 {
+    let nb = std.bytes.of_str(needle)
+    count_occurrences(hay, nb.view_of())
+}
+
+pub fn upper_ascii(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b >= 97 && b <= 122 { out.push_byte(b - 32) } else { out.push_byte(b) }
+    }
+    out.to_str() catch { _ => "" }
+}
+
+pub fn is_digit_b(b: u8) -> bool {
+    b >= 48 && b <= 57
+}
+
+pub fn digit_u64(b: u8) -> u64 {
+    b.to_u64() - 48
+}
+
+pub fn fmt_timestamp(t: std.time.Timestamp) -> str {
+    let s = std.time.format_datetime_utc(std.time.utc(t))
+    if s.len() >= 19 {
+        let out = std.bytes.Bytes.new()
+        out.push_str(s[0..19])
+        out.push_str("Z")
+        out.to_str() catch { _ => s }
+    } else {
+        s
+    }
+}
+
+pub fn fmt_epoch_ms(ms: u64) -> str {
+    let ns: i64 = ms.to_i64() * 1_000_000
+    fmt_timestamp(std.time.Timestamp { ns: ns })
+}
+
+pub fn json_escape(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len() + 8)
+    let digits = "0123456789abcdef"
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b == 34 {
+            out.push_str("\\\"")
+        } else if b == 92 {
+            out.push_str("\\\\")
+        } else if b == 10 {
+            out.push_str("\\n")
+        } else if b == 13 {
+            out.push_str("\\r")
+        } else if b == 9 {
+            out.push_str("\\t")
+        } else if b < 32 {
+            out.push_str("\\u00")
+            out.push_byte(digits.byte((b >> 4).to_u64()))
+            out.push_byte(digits.byte((b & 15).to_u64()))
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.to_str() catch { _ => "" }
+}
+
+pub fn parse_u64_digits(s: str) -> Option<u64> {
+    if s.len() == 0 { return .None }
+    let acc: u64 = 0
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if !is_digit_b(b) { return .None }
+        acc = acc * 10 + digit_u64(b)
+    }
+    .Some(acc)
+}
+
+// minmax_dates returns (min, max) as yyyymmdd integers, or (0, 0) when no date is found.
+pub fn minmax_dates(data: [u8]) -> (u64, u64) {
+    let n = data.len()
+    let minv: u64 = 0
+    let maxv: u64 = 0
+    loop (i: u64 = 0) {
+        if i + 10 > n { break }
+        let ok = is_digit_b(data[i]) && is_digit_b(data[i + 1]) && is_digit_b(data[i + 2]) && is_digit_b(data[i + 3])
+            && data[i + 4] == 45 && is_digit_b(data[i + 5]) && is_digit_b(data[i + 6])
+            && data[i + 7] == 45 && is_digit_b(data[i + 8]) && is_digit_b(data[i + 9])
+        if ok {
+            let y = digit_u64(data[i]) * 1000 + digit_u64(data[i + 1]) * 100 + digit_u64(data[i + 2]) * 10 + digit_u64(data[i + 3])
+            let m = digit_u64(data[i + 5]) * 10 + digit_u64(data[i + 6])
+            let d = digit_u64(data[i + 8]) * 10 + digit_u64(data[i + 9])
+            if y >= 2000 && y <= 2099 && m >= 1 && m <= 12 && d >= 1 && d <= 31 {
+                let val = y * 10000 + m * 100 + d
+                if minv == 0 || val < minv { minv = val }
+                if maxv == 0 || val > maxv { maxv = val }
+                continue(i + 10)
+            }
+        }
+        continue(i + 1)
+    }
+    (minv, maxv)
+}
+
+pub fn date_str(v: u64) -> str {
+    if v == 0 { return "" }
+    let y = v / 10000
+    let m = (v / 100) % 100
+    let d = v % 100
+    let ys = std.text.show(y)
+    let ms = if m < 10 { cat("0", std.text.show(m)) } else { std.text.show(m) }
+    let ds = if d < 10 { cat("0", std.text.show(d)) } else { std.text.show(d) }
+    cat(cat(cat(ys, "-"), ms), cat("-", ds))
+}
+
+// Best-effort: read a plausible 13-digit epoch-ms number near a marker, never the value.
+pub fn epoch_ms_near(data: [u8], start: u64, window: u64) -> Option<u64> {
+    let n = data.len()
+    let end = if start + window < n { start + window } else { n }
+    loop (i: u64 = start) {
+        if i + 13 > end { break .None }
+        let first = data[i]
+        // Epoch ms in 2020..2030 starts with 15..19 (1.5e12 .. 1.9e12)
+        if first == 49 && is_digit_b(data[i + 1]) {
+            let all_digits = loop (j: u64 = 1) {
+                if j >= 13 { break true }
+                if !is_digit_b(data[i + j]) { break false }
+                continue(j + 1)
+            }
+            if all_digits {
+                let v: u64 = 0
+                for j in 0..13 {
+                    v = v * 10 + digit_u64(data[i + j])
+                }
+                if v >= 1_700_000_000_000 && v <= 1_900_000_000_000 {
+                    // must not be adjacent to another digit
+                    let prev_ok = i == 0 || !is_digit_b(data[i - 1])
+                    let next_ok = i + 13 >= n || !is_digit_b(data[i + 13])
+                    if prev_ok && next_ok { break .Some(v) }
+                }
+            }
+        }
+        continue(i + 1)
+    }
+}
+
+pub fn bytes_to_str(data: [u8], start: u64, end: u64) -> str {
+    let out = std.bytes.Bytes.with_capacity(if end > start { end - start } else { 0 })
+    loop (i: u64 = start) {
+        if i >= end || i >= data.len() { break }
+        out.push_byte(data[i])
+        continue(i + 1)
+    }
+    out.to_str() catch { _ => "" }
+}
+
+pub fn trim_ws(s: str) -> str {
+    let b: u64 = s.len()
+    let start = loop (i: u64 = 0) {
+        if i >= b { break b }
+        let c = s.byte(i)
+        if c == 32 || c == 9 || c == 10 || c == 13 { continue(i + 1) }
+        break i
+    }
+    let end = loop (i: u64 = b) {
+        if i <= start { break start }
+        let c = s.byte(i - 1)
+        if c == 32 || c == 9 || c == 10 || c == 13 { continue(i - 1) }
+        break i
+    }
+    if end <= start { return "" }
+    bytes_to_str_from_str(s, start, end)
+}
+
+pub fn bytes_to_str_from_str(s: str, start: u64, end: u64) -> str {
+    let out = std.bytes.Bytes.with_capacity(if end > start { end - start } else { 0 })
+    loop (i: u64 = start) {
+        if i >= end || i >= s.len() { break }
+        out.push_byte(s.byte(i))
+        continue(i + 1)
+    }
+    out.to_str() catch { _ => "" }
+}
+
+// Read a version-shaped run of digits and dots starting at start. Requires at least two dots.
+pub fn read_version_at(data: [u8], start: u64) -> Option<str> {
+    let n = data.len()
+    if start >= n { return .None }
+    let b0 = data[start]
+    if !is_digit_b(b0) { return .None }
+    let end = loop (i: u64 = start) {
+        if i >= n { break i }
+        let b = data[i]
+        if is_digit_b(b) || b == 46 { continue(i + 1) }
+        break i
+    }
+    if end - start < 5 || end - start > 24 { return .None }
+    let s = bytes_to_str(data, start, end)
+    match parse_version_parts(s) {
+        .Some(_) => .Some(s),
+        .None => .None,
+    }
+}
+
+pub fn read_version_from_str_at(s: str, start: u64) -> Option<str> {
+    let n = s.len()
+    if start >= n { return .None }
+    if !is_digit_b(s.byte(start)) { return .None }
+    let end = loop (i: u64 = start) {
+        if i >= n { break i }
+        let b = s.byte(i)
+        if is_digit_b(b) || b == 46 { continue(i + 1) }
+        break i
+    }
+    if end - start < 5 || end - start > 24 { return .None }
+    let part = bytes_to_str_from_str(s, start, end)
+    match parse_version_parts(part.clone()) {
+        .Some(_) => .Some(part),
+        .None => .None,
+    }
+}
+
+pub fn parse_version_parts(s: str) -> Option<(u64, u64, u64)> {
+    let toks = s.split(".")
+    if toks.len() < 3 { return .None }
+    let a = parse_u64_digits(toks[0]) ?? return .None
+    let b = parse_u64_digits(toks[1]) ?? return .None
+    let c = parse_u64_digits(toks[2]) ?? return .None
+    .Some((a, b, c))
+}
+
+pub fn classify_version(s: str) -> str {
+    let parts = match parse_version_parts(s) {
+        .Some(p) => p,
+        .None => return "UNKNOWN",
+    }
+    let major = parts.0
+    let build = parts.1
+    let patch = parts.2
+    let affected = (major == 19 && (build == 28495 || build == 56994 || (build == 39161 && patch <= 7)))
+        || (major == 20 && ((build == 3155 && patch <= 1) || (build == 5529 && patch == 0)))
+    if affected { return "AFFECTED" }
+    let clean = (major == 19 && (build > 39161 || (build == 39161 && patch >= 8)))
+        || (major == 20 && (build > 3155 || (build == 3155 && patch >= 2)))
+    if clean { return "CLEAN" }
+    "UNKNOWN"
+}
+
+pub fn find_bytes_from(hay: [u8], needle: [u8], start: u64) -> Option<u64> {
+    if needle.len() == 0 || start >= hay.len() || hay.len() - start < needle.len() { return .None }
+    let last = hay.len() - needle.len()
+    loop (i: u64 = start) {
+        if i > last { break .None }
+        let ok = loop (j: u64 = 0) {
+            if j >= needle.len() { break true }
+            if hay[i + j] != needle[j] { break false }
+            continue(j + 1)
+        }
+        if ok { break .Some(i) }
+        continue(i + 1)
+    }
+}
+
+pub fn find_str_from(hay: str, needle: str, start: u64) -> Option<u64> {
+    let nb = std.bytes.of_str(needle)
+    let hb = std.bytes.of_str(hay)
+    find_bytes_from(hb.view_of(), nb.view_of(), start)
+}
+
+pub fn gunzip(data: [u8]) -> Option<Vec<u8>> {
+    let d = std.compress.gzip.Decoder.with_options(std.compress.gzip.Options { max_out: 16_777_216 })
+    let out = Vec.new<u8>()
+    let r = try { d.push_bounded(data, 16_777_216, mut out)? }
+    match r {
+        .Ok(_) => {},
+        .Err(_) => return .None,
+    }
+    let f = try { d.finish(mut out)? }
+    match f {
+        .Ok(_) => {},
+        .Err(_) => return .None,
+    }
+    .Some(out)
+}
