@@ -111,8 +111,12 @@ was accepted or that any specific data was collected.
   `umber-finch.bin`, so fixture bins are deterministic payloads whose size/hash the
   tests verify; known-build classification is unit-tested separately with the
   published size/hash pairs.
-- **Windows target is experimental in Blood.** See the release table below; nothing
-  is claimed as built unless it actually built and smoked.
+- **Windows target is experimental upstream in Blood**, and cross-compiling from
+  Linux failed at link time (no Windows SDK/MSVC libraries on the build host; see
+  DESIGN.md §3). The v0.1.0 Windows `.exe` was built **natively on a `windows-latest`
+  GitHub Actions runner** with Blood 0.0.26 and passed the same fixture smoke suite;
+  it is shipped as an unsigned executable (Homebrew does not support native Windows).
+  Nothing is claimed as built unless it actually built and smoked.
 
 ---
 
@@ -129,9 +133,10 @@ The formula lives in [WillCraig/homebrew-tap](https://github.com/WillCraig/homeb
 Homebrew has no native Windows support — on Windows download the release `.exe`
 when available (or build from source).
 
-**Status:** formula syntax is checked; a live `brew install` was **not**
-end-to-end tested on the build machine (Homebrew is not installed there).
-See release notes for available binaries.
+**Status:** formula syntax is checked (`ruby -c`); a live `brew install` was
+**not** end-to-end tested on the build machine (Homebrew is not installed there).
+The formula installs the v0.1.0 release binary for macOS arm64, Linux x64 or Linux
+arm64; it does not currently cover macOS Intel.
 
 ### Prebuilt binaries (GitHub Releases)
 
@@ -140,10 +145,10 @@ release ships `SHA256SUMS`. Targets:
 
 | Asset | Target | Status |
 |---|---|---|
-| `finchscan-linux-x64` | Linux x86-64 | Built and smoked (native) |
-| `finchscan-macos-arm64` | macOS arm64 | see v0.1.0 release / CI status |
-| `finchscan-linux-arm64` | Linux arm64 | see v0.1.0 release / CI status |
-| `finchscan-windows-x64.exe` | Windows x86-64 | Experimental in Blood; build pending — only ships if it builds and smokes |
+| `finchscan-linux-x64` | Linux x86-64 | Built + proof gate 45/45 (ubuntu-latest, native; also verified on Delvargo) |
+| `finchscan-macos-arm64` | macOS arm64 | Built + proof gate 45/45 (macos-15 arm64 runner) |
+| `finchscan-linux-arm64` | Linux arm64 | Built + proof gate 45/45 (ubuntu-24.04-arm runner) |
+| `finchscan-windows-x64.exe` | Windows x86-64 | Built + proof gate 45/45 natively on windows-latest (unsigned; Blood Windows target experimental upstream) |
 
 ### Build from source (Blood 0.0.26, Clang 16+)
 

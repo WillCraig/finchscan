@@ -286,6 +286,13 @@ Consequences (honest, no faking):
   `linux-arm64`, `windows-x86_64` all exist). Attach a target's binary **only**
   if the workflow actually builds and smokes it; otherwise README/release say
   source-build pending. Never fake a binary.
+- **Post-spike CI outcome (verified):** `.github/workflows/build.yml` built all four
+  targets natively with Blood 0.0.26 and ran `blood check`, `blood test` and the
+  45-check `tests/run_proof.sh` fixture gate on each: `ubuntu-latest` (linux-x64),
+  `ubuntu-24.04-arm` (linux-arm64), `macos-15` (macos-arm64) and `windows-latest`
+  (windows-x64.exe) all succeeded. The local Linux-host cross-build attempts above
+  still stand as the recorded spike result; release binaries come from native
+  runners, and v0.1.0 ships all four + `SHA256SUMS`.
 
 ---
 
