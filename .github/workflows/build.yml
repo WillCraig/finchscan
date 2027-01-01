@@ -17,22 +17,22 @@ jobs:
         include:
           - os: ubuntu-latest
             asset: finchscan-linux-x64
-            archive: blood-0.0.26-linux-x86_64.tar.gz
+            archive: blood-0.0.29-linux-x86_64.tar.gz
             layout: linux
             experimental: false
           - os: ubuntu-24.04-arm
             asset: finchscan-linux-arm64
-            archive: blood-0.0.26-linux-arm64.tar.gz
+            archive: blood-0.0.29-linux-arm64.tar.gz
             layout: linux
             experimental: false
           - os: macos-15
             asset: finchscan-macos-arm64
-            archive: blood-0.0.26-macos-arm64.tar.gz
+            archive: blood-0.0.29-macos-arm64.tar.gz
             layout: macos
             experimental: false
           - os: windows-latest
             asset: finchscan-windows-x64.exe
-            archive: blood-0.0.26-windows-x86_64.zip
+            archive: blood-0.0.29-windows-x86_64.zip
             layout: windows
             experimental: false
     runs-on: ${{ matrix.os }}
@@ -40,26 +40,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Blood 0.0.26 (unix)
+      - name: Install Blood 0.0.29 (unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/blood"
-          curl -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.26/${{ matrix.archive }}" -o "$RUNNER_TEMP/blood.tar.gz"
+          curl -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.29/${{ matrix.archive }}" -o "$RUNNER_TEMP/blood.tar.gz"
           tar -xzf "$RUNNER_TEMP/blood.tar.gz" -C "$RUNNER_TEMP/blood"
           ls -la "$RUNNER_TEMP/blood" | head -20
           echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/blood/blood" --version
 
-      - name: Install Blood 0.0.26 (windows)
+      - name: Install Blood 0.0.29 (windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP "blood"
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           $zip = Join-Path $env:RUNNER_TEMP "blood.zip"
-          Invoke-WebRequest -Uri "https://github.com/anomalyco/blood/releases/download/v0.0.26/${{ matrix.archive }}" -OutFile $zip
+          Invoke-WebRequest -Uri "https://github.com/anomalyco/blood/releases/download/v0.0.29/${{ matrix.archive }}" -OutFile $zip
           Expand-Archive -Path $zip -DestinationPath $dir -Force
           Get-ChildItem $dir -Recurse -Depth 2 | Select-Object -First 30 FullName
           $exe = Get-ChildItem $dir -Recurse -Filter "blood.exe" | Select-Object -First 1
@@ -73,6 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           blood --version
+          blood --version | grep -q "0.0.29"
           blood check
           blood test
           blood build --release -o "${{ matrix.asset }}"

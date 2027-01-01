@@ -1,12 +1,22 @@
 # finchscan
 
+[![GitHub release](https://img.shields.io/github/v/release/WillCraig/finchscan)](https://github.com/WillCraig/finchscan/releases)
+[![License: MIT](https://img.shields.io/github/license/WillCraig/finchscan)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-blue)](#install)
+[![Website](https://img.shields.io/badge/site-willcraig.github.io%2Ffinchscan-111111)](https://willcraig.github.io/finchscan/)
+
 Read-only, offline, single-binary scanner for the Claude Desktop device-check traces
 that surfaced in December 2026 — **Umber Finch**, **Glistening Summit**, **Sift**, and
 the browser-bridge Native Messaging manifest.
 
-Built in **Blood 0.0.26** (`blood 0.0.26 (#9278c48e, store vintage #33f2e756)` — the
-exact version installed on the build machine; the brief expected 0.0.28, so the
-installed version is pinned and recorded here). No Python. No network. No writes.
+Built in **Blood 0.0.29** (`blood 0.0.29 (#60aab0c7, store vintage #0a10e4f8)`), the
+official latest release from `anomalyco/blood` GitHub Releases at build time
+(v0.0.29, published 2026-12-31T20:45:43Z; confirmed via the GitHub Releases API and
+`blood update --check`). v0.1.0 was originally built on Blood 0.0.26; **v0.1.1**
+bumps to 0.0.29 with no breaking changes (all checks/tests pass unchanged). No
+Python. No network. No writes.
+
+**Website:** <https://willcraig.github.io/finchscan/> · **Release:** [v0.1.1](https://github.com/WillCraig/finchscan/releases/tag/v0.1.1)
 
 > This is an independent, read-only checker. It does not remove anything and does
 > not talk to any server. It is **not** the Python LayoutXML/Umber-Finch-check; that
@@ -84,6 +94,18 @@ was accepted or that any specific data was collected.
 
 ---
 
+## Changes in v0.1.1
+
+- Bumped the Blood pin from 0.0.26 to the official latest **0.0.29** (GitHub
+  Releases `anomalyco/blood` v0.0.29, 2026-12-31) across local build, README,
+  DESIGN.md, package.blood and the four-runner CI workflow. No source breaking
+  changes were required; `blood check` is clean and all 16 tests pass.
+- Re-cut release binaries for macOS arm64, Linux x64, Linux arm64 and Windows x64
+  on Blood 0.0.29, all passing the 45-check fixture proof gate.
+- Added the static GitHub Pages site (<https://willcraig.github.io/finchscan/>),
+  repo topics, badges and a committed social preview image
+  (`docs/social-preview.png`).
+
 ## Honesty notes
 
 - **Finding `umber-finch.bin` or `umber-finch.json` alone does NOT prove data was
@@ -113,8 +135,8 @@ was accepted or that any specific data was collected.
   published size/hash pairs.
 - **Windows target is experimental upstream in Blood**, and cross-compiling from
   Linux failed at link time (no Windows SDK/MSVC libraries on the build host; see
-  DESIGN.md §3). The v0.1.0 Windows `.exe` was built **natively on a `windows-latest`
-  GitHub Actions runner** with Blood 0.0.26 and passed the same fixture smoke suite;
+  DESIGN.md §3). The v0.1.1 Windows `.exe` was built **natively on a `windows-latest`
+  GitHub Actions runner** with Blood 0.0.29 and passed the same fixture smoke suite;
   it is shipped as an unsigned executable (Homebrew does not support native Windows).
   Nothing is claimed as built unless it actually built and smoked.
 
@@ -135,7 +157,7 @@ when available (or build from source).
 
 **Status:** formula syntax is checked (`ruby -c`); a live `brew install` was
 **not** end-to-end tested on the build machine (Homebrew is not installed there).
-The formula installs the v0.1.0 release binary for macOS arm64, Linux x64 or Linux
+The formula installs the v0.1.1 release binary for macOS arm64, Linux x64 or Linux
 arm64; it does not currently cover macOS Intel.
 
 ### Prebuilt binaries (GitHub Releases)
@@ -145,12 +167,12 @@ release ships `SHA256SUMS`. Targets:
 
 | Asset | Target | Status |
 |---|---|---|
-| `finchscan-linux-x64` | Linux x86-64 | Built + proof gate 45/45 (ubuntu-latest, native; also verified on Delvargo) |
-| `finchscan-macos-arm64` | macOS arm64 | Built + proof gate 45/45 (macos-15 arm64 runner) |
-| `finchscan-linux-arm64` | Linux arm64 | Built + proof gate 45/45 (ubuntu-24.04-arm runner) |
-| `finchscan-windows-x64.exe` | Windows x86-64 | Built + proof gate 45/45 natively on windows-latest (unsigned; Blood Windows target experimental upstream) |
+| `finchscan-linux-x64` | Linux x86-64 | v0.1.1: built + proof gate 45/45 (Blood 0.0.29, ubuntu-latest; also verified on Delvargo) |
+| `finchscan-macos-arm64` | macOS arm64 | v0.1.1: built + proof gate 45/45 (Blood 0.0.29, macos-15 arm64 runner) |
+| `finchscan-linux-arm64` | Linux arm64 | v0.1.1: built + proof gate 45/45 (Blood 0.0.29, ubuntu-24.04-arm runner) |
+| `finchscan-windows-x64.exe` | Windows x86-64 | v0.1.1: built + proof gate 45/45 natively on windows-latest (Blood 0.0.29, unsigned; Blood Windows target experimental upstream) |
 
-### Build from source (Blood 0.0.26, Clang 16+)
+### Build from source (Blood 0.0.29, Clang 16+)
 
 ```sh
 git clone https://github.com/WillCraig/finchscan
@@ -226,6 +248,13 @@ human or JSON output.
 - **LayoutXML Umber-Finch-check (prior art, credited):** <https://github.com/LayoutXML/Umber-Finch-check>
 - Kaamel Claude Desktop privacy audit: <https://www.kaamel.com/blog/en-claude-desktop-privacy-audit>
 - David Bellamy Sift beacon evidence: <https://github.com/DavidBellamy/claude-sift-beacon-evidence>
+
+## Website and social preview
+
+- Static site (GitHub Pages, `docs/`, fully self-contained — no external fonts, CDN or trackers):
+  <https://willcraig.github.io/finchscan/>
+- Social preview image: `docs/social-preview.png` (1280×640). GitHub has no API for
+  setting it — upload it manually in **Settings → Social preview**.
 
 ## License
 

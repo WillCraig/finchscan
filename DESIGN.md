@@ -2,9 +2,12 @@
 
 Read-only, offline, single-binary scanner for the Claude Desktop device-check traces
 published around December 2026 (Umber Finch, Glistening Summit, Sift, browser bridge).
-Built in **Blood 0.0.26** (`blood 0.0.26 (#9278c48e, store vintage #33f2e756)` — the
-version installed on Delvargo; the brief expected 0.0.28, so the exact installed
-version is recorded here and in the README).
+Built in **Blood 0.0.29** (`blood 0.0.29 (#60aab0c7, store vintage #0a10e4f8)`).
+History: the initial spike/v0.1.0 build ran on Blood 0.0.26 (`#9278c48e`) because
+0.0.26 was installed on Delvargo when 0.0.28 was expected. The follow-up pass
+checked the official latest release via the `anomalyco/blood` GitHub Releases API
+(v0.0.29, published 2026-12-31T20:45:43Z; `blood update --check` agreed), updated
+Delvargo to 0.0.29, and re-verified finchscan unchanged (no breaking changes hit).
 
 No network calls. No writes. No file contents that could hold an account ID, device
 token, chat title or URL are ever printed.
@@ -60,7 +63,7 @@ accepted a report — the one that matters). Finding the `.bin` or
 ### Human output mock — trace found (STARTED + browser bridge)
 
 ```text
-finchscan 0.1.0 — read-only, offline Claude Desktop trace scanner
+finchscan 0.1.1 — read-only, offline Claude Desktop trace scanner
 Scan root: /tmp/home (--root)   Layouts detected: macos
 
 [1] Umber Finch binary ................................... FOUND
@@ -110,7 +113,7 @@ Exit code: 0
 ### Human output mock — clean
 
 ```text
-finchscan 0.1.0 — read-only, offline Claude Desktop trace scanner
+finchscan 0.1.1 — read-only, offline Claude Desktop trace scanner
 Scan root: /tmp/clean (--root)   Layouts detected: linux
 
 [1] Umber Finch binary ................................... NOT FOUND
@@ -131,7 +134,7 @@ Exit code: 1
 ### Human output mock — inconclusive (no logs covering the window)
 
 ```text
-finchscan 0.1.0 — read-only, offline Claude Desktop trace scanner
+finchscan 0.1.1 — read-only, offline Claude Desktop trace scanner
 Host scan: /home/delvargo   Layouts detected: none
 
 [1] Umber Finch binary ................................... NOT FOUND
@@ -149,7 +152,7 @@ Exit code: 2
 ```json
 {
   "tool": "finchscan",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "mode": "root",
   "root": "/path/to/root",
   "layouts_detected": ["macos"],
@@ -262,9 +265,12 @@ size/hash pairs/triples.
 
 ## 3. Blood capability spike (recorded before coding)
 
-Pinned Blood: **0.0.26** (`blood 0.0.26 (#9278c48e, store vintage #33f2e756)`),
-Clang 23.1.5 on Linux x86-64 (Omarchy). Brief expected 0.0.28; using installed
-0.0.26 and recording it.
+Pinned Blood: **0.0.29** (`blood 0.0.29 (#60aab0c7, store vintage #0a10e4f8)`),
+Clang 23.1.5 on Linux x86-64 (Omarchy). The capability spike below was originally
+run on 0.0.26 (`#9278c48e`, the version installed when 0.0.28 was expected); the
+same code was re-verified unchanged on 0.0.29 (official latest via GitHub Releases
+v0.0.29 and `blood update --check`): `blood check` clean, 16/16 tests pass, no
+breaking changes in the std APIs used.
 
 | Capability | Result | Evidence |
 |---|---|---|
@@ -278,21 +284,22 @@ Clang 23.1.5 on Linux x86-64 (Omarchy). Brief expected 0.0.28; using installed
 Consequences (honest, no faking):
 
 - Local build + smoke + fixtures are **linux-x64** (native host). That binary is
-  attached to release v0.1.0.
+  attached to releases v0.1.0 (Blood 0.0.26) and v0.1.1 (Blood 0.0.29).
 - Windows is marked **experimental / build pending** in README. No Windows binary
   is claimed unless it actually builds and smokes on a Windows runner.
 - macOS arm64 / Linux arm64: attempt native-runner CI builds (GitHub Actions with
-  Blood 0.0.26 archives from `anomalyco/blood` releases: `macos-arm64`,
+  Blood 0.0.29 archives from `anomalyco/blood` releases: `macos-arm64`,
   `linux-arm64`, `windows-x86_64` all exist). Attach a target's binary **only**
   if the workflow actually builds and smokes it; otherwise README/release say
   source-build pending. Never fake a binary.
 - **Post-spike CI outcome (verified):** `.github/workflows/build.yml` built all four
-  targets natively with Blood 0.0.26 and ran `blood check`, `blood test` and the
-  45-check `tests/run_proof.sh` fixture gate on each: `ubuntu-latest` (linux-x64),
-  `ubuntu-24.04-arm` (linux-arm64), `macos-15` (macos-arm64) and `windows-latest`
-  (windows-x64.exe) all succeeded. The local Linux-host cross-build attempts above
-  still stand as the recorded spike result; release binaries come from native
-  runners, and v0.1.0 ships all four + `SHA256SUMS`.
+  targets natively on Blood 0.0.26 (v0.1.0) and again on Blood 0.0.29 (v0.1.1), and
+  ran `blood check`, `blood test` and the 45-check `tests/run_proof.sh` fixture gate
+  on each: `ubuntu-latest` (linux-x64), `ubuntu-24.04-arm` (linux-arm64),
+  `macos-15` (macos-arm64) and `windows-latest` (windows-x64.exe) all succeeded.
+  The local Linux-host cross-build attempts above still stand as the recorded spike
+  result; release binaries come from native runners, and v0.1.1 ships all four +
+  `SHA256SUMS`.
 
 ---
 

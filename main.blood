@@ -18,12 +18,12 @@ pub struct Summary {
 }
 
 pub fn version_text() -> str {
-    "0.1.0".clone()
+    "0.1.1".clone()
 }
 
 pub fn usage_text() -> str {
     r#"
-finchscan 0.1.0 - read-only, offline Claude Desktop device-check trace scanner
+finchscan 0.1.1 - read-only, offline Claude Desktop device-check trace scanner
 
 USAGE:
   finchscan [--json] [--root <dir>] [--verbose]
@@ -241,7 +241,7 @@ pub fn render_check(mut out: std.bytes.Bytes, c: Check, verbose: bool) {
 
 pub fn render_human(ctx: Ctx, checks: [Check], sum: Summary) -> str {
     let out = std.bytes.Bytes.new()
-    out.push_str("finchscan 0.1.0 - read-only, offline Claude Desktop trace scanner\n")
+    out.push_str("finchscan 0.1.1 - read-only, offline Claude Desktop trace scanner\n")
     if ctx.root_mode {
         out.push_str("Scan root: ${ctx.home} (--root)")
     } else {
@@ -306,7 +306,7 @@ pub fn render_json(ctx: Ctx, checks: [Check], sum: Summary) -> str {
     let mode = if ctx.root_mode { "root" } else { "host" }
     out.push_str("{\n")
     out.push_str("  \"tool\": \"finchscan\",\n")
-    out.push_str("  \"version\": \"0.1.0\",\n")
+    out.push_str("  \"version\": \"0.1.1\",\n")
     out.push_str("  \"mode\": \"$mode\",\n")
     out.push_str("  \"root\": \"${json_escape(ctx.home)}\",\n")
     out.push_str("  \"layouts_detected\": [")
@@ -352,7 +352,7 @@ pub fn run_cli() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.C
         if ok { return 0 } else { return 2 }
     }
     if args.show_version {
-        let ok = out_text("finchscan 0.1.0\n")
+        let ok = out_text("finchscan 0.1.1\n")
         if ok { return 0 } else { return 2 }
     }
     if args.error.len() > 0 {
@@ -425,6 +425,10 @@ test "epoch near" {
     assert ms.is_some()
     let m: u64 = ms ?? 0
     assert m == 1797000000000
+}
+
+test "version" {
+    assert version_text() == "0.1.1"
 }
 
 test "json escape" {
