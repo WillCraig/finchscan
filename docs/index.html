@@ -3,9 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>finchscan — Claude Desktop device-check trace scanner</title>
-<meta name="description" content="Read-only, offline scanner for Claude Desktop device-check traces: Umber Finch, Glistening Summit, Sift and browser-bridge manifests. macOS, Linux, Windows.">
+<title>finchscan — Umber Finch check: did Claude Desktop scan my computer?</title>
+<meta name="description" content="Did Claude Desktop scan my computer? finchscan is a free, read-only, offline Umber Finch check for umber-finch.bin, STARTED/ACTIVATED/RAN markers, Glistening Summit and Sift.">
+<meta name="keywords" content="Umber Finch check, umber-finch.bin, did Claude Desktop scan my computer, Claude spyware check, Claude Desktop device check, Glistening Summit, Sift, finchscan">
+<meta name="robots" content="index,follow">
 <meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://willcraig.github.io/finchscan/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="finchscan">
+<meta property="og:title" content="finchscan — Umber Finch check: did Claude Desktop scan my computer?">
+<meta property="og:description" content="Read-only, offline scanner for Claude Desktop device-check traces: umber-finch.bin, STARTED/ACTIVATED/RAN markers, Glistening Summit, Sift, browser bridge. macOS, Linux, Windows.">
+<meta property="og:url" content="https://willcraig.github.io/finchscan/">
+<meta property="og:image" content="https://willcraig.github.io/finchscan/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="finchscan — read-only, offline Umber Finch check for Claude Desktop, with a stylized amber finch inside a scan ring">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="finchscan — Umber Finch check: did Claude Desktop scan my computer?">
+<meta name="twitter:description" content="Read-only, offline scanner for umber-finch.bin, STARTED/ACTIVATED/RAN markers, Glistening Summit and Sift on Claude Desktop. macOS, Linux, Windows. No network, no writes.">
+<meta name="twitter:image" content="https://willcraig.github.io/finchscan/social-preview.png">
+<meta name="twitter:image:alt" content="finchscan — read-only, offline Umber Finch check for Claude Desktop, with a stylized amber finch inside a scan ring">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "finchscan",
+  "description": "Read-only, offline scanner for Claude Desktop device-check traces: Umber Finch, Glistening Summit, Sift and browser-bridge manifests.",
+  "url": "https://willcraig.github.io/finchscan/",
+  "downloadUrl": "https://github.com/WillCraig/finchscan/releases/tag/v0.1.1",
+  "softwareVersion": "0.1.1",
+  "operatingSystem": "macOS, Linux, Windows",
+  "applicationCategory": "SecurityApplication",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "isAccessibleForFree": true,
+  "license": "https://opensource.org/license/mit",
+  "codeRepository": "https://github.com/WillCraig/finchscan",
+  "author": {
+    "@type": "Person",
+    "name": "Will Craig"
+  }
+}
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080c11'/%3E%3Cpath d='M12 40c8-16 26-22 38-14 4-4 8-4 10 0-6 2-8 6-10 10 2 8-4 16-14 16-8 0-14-3-18-6l-8 6 4-10z' fill='%23f2b84b'/%3E%3Ccircle cx='42' cy='27' r='2.5' fill='%23080c11'/%3E%3Cpath d='M26 32c6-4 12-4 18 0' stroke='%235eead4' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -159,7 +201,7 @@ footer.site{padding:34px 0 46px;border-top:1px solid var(--line);font-family:var
         <p class="eyebrow">Read-only · Offline · No telemetry</p>
         <h1><span class="finch">finch</span><span class="scan">scan</span></h1>
         <p class="lede">Find Umber Finch, Glistening Summit &amp; Sift traces on Claude Desktop — without sending, deleting or printing your data.</p>
-        <p class="sub">A single Blood-built binary for macOS, Linux and Windows. It reports plain-language verdicts, evidence paths, sizes and SHA-256 hashes — and says <strong>INCONCLUSIVE</strong> when rotated logs don't cover Dec 15–27, 2026.</p>
+        <p class="sub">Did Claude Desktop scan my computer? finchscan is a read-only Umber Finch check: one Blood-built binary for macOS, Linux and Windows. It reports plain-language verdicts, evidence paths, sizes and SHA-256 hashes — and says <strong>INCONCLUSIVE</strong> when rotated logs don't cover Dec 15–27, 2026.</p>
         <div class="install-box" id="install">
           <code><span class="prompt">$ </span>brew install willcraig/tap/finchscan</code>
           <button class="copy-btn" type="button" data-copy="brew install willcraig/tap/finchscan" aria-label="Copy Homebrew install command">Copy</button>
@@ -175,8 +217,8 @@ footer.site{padding:34px 0 46px;border-top:1px solid var(--line);font-family:var
         </div>
         <p class="install-note">Built with Blood 0.0.29. No network calls. No writes. Windows registry NativeMessagingHosts check is not in v1.</p>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <svg viewBox="0 0 460 460" xmlns="http://www.w3.org/2000/svg">
+      <div class="hero-art">
+        <svg viewBox="0 0 460 460" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stylized amber finch with teal scan lines inside a scan ring — the finchscan motif">
           <defs>
             <radialGradient id="hg" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stop-color="#14343a"/><stop offset="100%" stop-color="#080c11" stop-opacity="0"/>
@@ -306,7 +348,9 @@ footer.site{padding:34px 0 46px;border-top:1px solid var(--line);font-family:var
       <p class="kicker">FAQ</p>
       <h2>Questions people actually ask.</h2>
       <div class="faq">
-        <details open><summary>Does it phone home?</summary><p>No. finchscan makes no network calls, imports no network code, and does not check for updates. Everything runs locally on the files in front of it.</p></details>
+        <details open><summary>Did Claude Desktop scan my computer?</summary><p>Run the Umber Finch check: <code>finchscan</code> looks for <code>umber-finch.bin</code> in the installed app and the marker ladder in Claude's data folder. <code>umber-finch.bin</code> present = the module was staged; <code>umber-finch.json</code> = STARTED, <code>umber-finch-2.json</code> = ACTIVATED, <code>umber-finch-3.json</code> = RAN (the server accepted a report). Only RAN proves an accepted report — the binary or STARTED alone does not.</p></details>
+        <details><summary>Is this a Claude spyware check?</summary><p>It is a Claude Desktop device-check trace scanner. Whether that counts as spyware is a judgement call: Patrick Wardle, who reverse-engineered the macOS build, said he would <strong>not</strong> classify Umber Finch as spyware in the traditional sense, while criticising its opacity and breadth. finchscan reports the evidence honestly and lets you decide.</p></details>
+        <details><summary>Does it phone home?</summary><p>No. finchscan makes no network calls, imports no network code, and does not check for updates. Everything runs locally on the files in front of it.</p></details>
         <details><summary>Does it delete or change anything?</summary><p>No. It is strictly read-only: it lists, stats and reads files. It never writes, moves or deletes anything, and it does not read marker-file contents at all.</p></details>
         <details><summary>Is Claude Code CLI affected?</summary><p>No. This scanner checks Claude <strong>Desktop</strong> data and app locations. Claude Code CLI (2.1.358) scanned clean for these markers and is not implicated.</p></details>
         <details><summary>Does finding umber-finch.bin mean my data was collected?</summary><p>No. The binary being present shows the code existed on disk; <code>umber-finch.json</code> shows Claude asked the server for permission (STARTED) before collecting anything. Only <code>umber-finch-3.json</code> (RAN) shows the server accepted a report.</p></details>

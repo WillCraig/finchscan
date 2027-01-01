@@ -1,0 +1,42 @@
+finchscan 0.1.1 - read-only, offline Claude Desktop trace scanner
+Scan root: tests/fixtures/linux/ran (--root)   Layouts detected: linux
+
+[1] Umber Finch binary ............................... NOT FOUND
+
+[2] Umber Finch marker files ............................... RAN
+    MARKER  tests/fixtures/linux/ran/.config/Claude/umber-finch.json
+           size 130 bytes, mtime 2026-12-31T23:46:20Z
+           STARTED — written before server permission request (gate on)
+    MARKER  tests/fixtures/linux/ran/.config/Claude/umber-finch-3.json
+           size 130 bytes, mtime 2026-12-31T23:46:20Z
+           RAN — server accepted a report
+    Marker file contents are NEVER read or printed (they may hold an account-ID hash / device token); only path, size and mtime are shown.
+
+[3] Umber Finch logs ....................................... RAN
+    LOG     tests/fixtures/linux/ran/.config/Claude/logs/main.log
+           size 179 bytes, mtime 2026-12-31T23:46:20Z
+           found "[umber-finch] worker forked" 1 time(s) in log
+    Log coverage: COVERED 2026-12-10 .. 2026-12-31 (covers Dec 15-27, 2026)
+
+[4] fcache remote switch 4002574122 (informational) ...... FOUND
+    FCACHE  tests/fixtures/linux/ran/.config/Claude/fcache
+           size 84 bytes, mtime 2026-12-31T23:46:20Z
+           switch 4002574122 = on, as of 2026-12-11T14:40:00Z
+
+[5] Installed Claude Desktop version .................. AFFECTED
+    APP     tests/fixtures/linux/ran/.local/share/claude-desktop/resources
+           version 20.3155.1 (from resources/package.json) — AFFECTED
+    Published affected: 19.28495.x, 19.39161.0-.7, 19.56994.x, 20.3155.0/.1 (+ 20.5529.0 Windows reported); clean: 19.39161.8+ / 20.3155.2+.
+
+[6] Glistening Summit (web code + Local Storage) ..... NOT FOUND
+    Local Storage values are NEVER printed (they can contain account IDs / tokens); only marker key names and a readable timestamp are shown.
+
+[7] Sift cached requests ............................. NOT FOUND
+    Counts only — no URLs, chat titles, or account IDs are ever printed. Claude clears older cache entries, so absence does not prove Sift never ran.
+
+[8] Browser bridge Native Messaging manifests ........ NOT FOUND
+    Windows registry NativeMessagingHosts check is NOT in v1 (file check only; documented stretch goal).
+
+RESULT: TRACES FOUND - Umber Finch RAN; Umber Finch worker forked in logs (RAN).
+Note: finding the .bin or umber-finch.json alone does NOT prove collection. Claude Code CLI is not implicated.
+Exit code: 0

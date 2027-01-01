@@ -1,0 +1,31 @@
+finchscan 0.1.1 - read-only, offline Claude Desktop trace scanner
+Scan root: tests/fixtures/linux/nologs (--root)   Layouts detected: linux
+
+[1] Umber Finch binary ............................... NOT FOUND
+
+[2] Umber Finch marker files ......................... NOT FOUND
+    Marker file contents are NEVER read or printed (they may hold an account-ID hash / device token); only path, size and mtime are shown.
+
+[3] Umber Finch logs ................................. NOT FOUND
+    Log coverage: INCONCLUSIVE — no Claude logs found (missing or rotated)
+    ! INCONCLUSIVE: log coverage does not cover Dec 15-27, 2026. Rotated or missing logs are NOT proof of clean.
+
+[4] fcache remote switch 4002574122 (informational) .. NOT FOUND
+
+[5] Installed Claude Desktop version ..................... CLEAN
+    APP     tests/fixtures/linux/nologs/.local/share/claude-desktop/resources
+           version 20.10192.1 (from resources/package.json) — CLEAN
+    Published affected: 19.28495.x, 19.39161.0-.7, 19.56994.x, 20.3155.0/.1 (+ 20.5529.0 Windows reported); clean: 19.39161.8+ / 20.3155.2+.
+
+[6] Glistening Summit (web code + Local Storage) ..... NOT FOUND
+    Local Storage values are NEVER printed (they can contain account IDs / tokens); only marker key names and a readable timestamp are shown.
+
+[7] Sift cached requests ............................. NOT FOUND
+    Counts only — no URLs, chat titles, or account IDs are ever printed. Claude clears older cache entries, so absence does not prove Sift never ran.
+
+[8] Browser bridge Native Messaging manifests ........ NOT FOUND
+    Windows registry NativeMessagingHosts check is NOT in v1 (file check only; documented stretch goal).
+
+RESULT: INCONCLUSIVE - no traces found, but 1 check(s) could not fully run: log coverage does not cover Dec 15-27, 2026.
+! INCONCLUSIVE: rotated or missing logs are NOT proof of clean. Do not read this as a clean bill of health.
+Exit code: 2

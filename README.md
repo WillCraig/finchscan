@@ -1,3 +1,5 @@
+![finchscan — read-only, offline Umber Finch check for Claude Desktop device-check traces](docs/social-preview.png)
+
 # finchscan
 
 [![GitHub release](https://img.shields.io/github/v/release/WillCraig/finchscan)](https://github.com/WillCraig/finchscan/releases)
@@ -5,9 +7,11 @@
 [![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows-blue)](#install)
 [![Website](https://img.shields.io/badge/site-willcraig.github.io%2Ffinchscan-111111)](https://willcraig.github.io/finchscan/)
 
-Read-only, offline, single-binary scanner for the Claude Desktop device-check traces
-that surfaced in December 2026 — **Umber Finch**, **Glistening Summit**, **Sift**, and
-the browser-bridge Native Messaging manifest.
+Wondering *did Claude Desktop scan my computer?* **finchscan** is a read-only,
+offline, single-binary **Umber Finch check** for the Claude Desktop device-check
+traces that surfaced in December 2026 — `umber-finch.bin`, the
+STARTED/ACTIVATED/RAN markers, **Glistening Summit**, **Sift**, and the
+browser-bridge Native Messaging manifest.
 
 Built in **Blood 0.0.29** (`blood 0.0.29 (#60aab0c7, store vintage #0a10e4f8)`), the
 official latest release from `anomalyco/blood` GitHub Releases at build time
@@ -21,6 +25,23 @@ Python. No network. No writes.
 > This is an independent, read-only checker. It does not remove anything and does
 > not talk to any server. It is **not** the Python LayoutXML/Umber-Finch-check; that
 > project is credited as prior art below.
+
+---
+
+## See it in action
+
+Real output from the 0.1.1 binary against the synthetic fixtures in `tests/fixtures`
+(raw captures: [`docs/captures/ran-linux.txt`](docs/captures/ran-linux.txt),
+[`docs/captures/inconclusive-linux.txt`](docs/captures/inconclusive-linux.txt)).
+
+**Traces found (`linux/ran` fixture, exit 0)** — `umber-finch-3.json` + worker-forked log:
+
+![finchscan terminal output against the linux/ran fixture: RAN verdict, AFFECTED version, fcache switch, exit 0](docs/screenshots/terminal-ran.png)
+
+**Clean app, missing logs (`linux/nologs` fixture, exit 2)** — rotated/missing logs are
+reported as **INCONCLUSIVE**, never clean:
+
+![finchscan terminal output against the linux/nologs fixture: INCONCLUSIVE log coverage, exit 2](docs/screenshots/terminal-inconclusive.png)
 
 ---
 
@@ -74,6 +95,21 @@ was accepted or that any specific data was collected.
 | 8 | Browser bridge | `com.anthropic.claude_browser_extension.json` in Chrome, Edge, Brave, Arc, Chromium, Vivaldi, Opera `NativeMessagingHosts` dirs; Windows `%APPDATA%\Claude\ChromeNativeHost\` | `NOT FOUND` / `FOUND` |
 
 ### What each marker actually proves
+
+```mermaid
+flowchart LR
+    A["umber-finch.bin present<br/>(module staged on disk)"] --> B["umber-finch.json<br/>STARTED"]
+    B --> C["umber-finch-2.json<br/>ACTIVATED (macOS)"]
+    C --> D["umber-finch-3.json<br/>RAN<br/>(server accepted a report)"]
+    A -.-> X["Does NOT prove<br/>data was collected"]
+    B -.-> X
+    classDef amber fill:#241b0b,stroke:#f2b84b,color:#e8eef5;
+    classDef teal fill:#0d1f22,stroke:#5eead4,color:#e8eef5;
+    classDef red fill:#2a1414,stroke:#ff8a8a,color:#e8eef5;
+    class A,B,X amber;
+    class C teal;
+    class D red;
+```
 
 | Evidence | Verdict | What it proves | What it does **not** prove |
 |---|---|---|---|
