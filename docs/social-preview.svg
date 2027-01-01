@@ -12,10 +12,14 @@
     <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
       <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#16212b" stroke-width="1"/>
     </pattern>
-    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#ffd166"/>
       <stop offset="100%" stop-color="#e89b2c"/>
     </linearGradient>
+    <radialGradient id="gg2" cx="38%" cy="32%" r="80%">
+      <stop offset="0%" stop-color="#d9fbff" stop-opacity=".18"/>
+      <stop offset="100%" stop-color="#d9fbff" stop-opacity=".04"/>
+    </radialGradient>
   </defs>
 
   <rect width="1280" height="640" fill="#080c11"/>
@@ -23,45 +27,30 @@
   <rect width="1280" height="640" fill="url(#glow)"/>
   <rect width="1280" height="640" fill="url(#amberglow)"/>
 
-  <!-- scan ring -->
-  <g fill="none" stroke-linecap="round">
-    <circle cx="1015" cy="318" r="196" stroke="#1b2a35" stroke-width="2"/>
-    <circle cx="1015" cy="318" r="196" stroke="#5eead4" stroke-width="3" stroke-dasharray="90 180 30 220" opacity="0.55"/>
-    <circle cx="1015" cy="318" r="224" stroke="#1b2a35" stroke-width="1" stroke-dasharray="4 12" opacity="0.8"/>
-    <path d="M 795 214 L 795 178 L 831 178" stroke="#5eead4" stroke-width="3" opacity="0.8"/>
-    <path d="M 1235 422 L 1235 458 L 1199 458" stroke="#f2b84b" stroke-width="3" opacity="0.8"/>
-    <path d="M 795 422 L 795 458 L 831 458" stroke="#1f3340" stroke-width="3"/>
-    <path d="M 1235 214 L 1235 178 L 1199 178" stroke="#1f3340" stroke-width="3"/>
-  </g>
-
-  <!-- stylised finch -->
-  <g>
-    <!-- tail -->
-    <path d="M 932 356 L 848 418 L 870 360 L 838 318 L 936 330 Z" fill="#b9741a"/>
-    <!-- body -->
-    <ellipse cx="1000" cy="342" rx="100" ry="84" fill="url(#body)"/>
-    <!-- belly -->
-    <path d="M 918 372 Q 968 424 1048 410 Q 1008 438 956 424 Q 928 410 918 372 Z" fill="#ffe2a0" opacity="0.9"/>
-    <!-- head -->
-    <circle cx="1074" cy="280" r="60" fill="url(#body)"/>
-    <!-- dark cap -->
-    <path d="M 1018 268 Q 1030 220 1080 220 Q 1124 222 1134 264 Q 1084 240 1018 268 Z" fill="#1d2833"/>
-    <!-- cheek -->
-    <ellipse cx="1092" cy="305" rx="26" ry="16" fill="#ffe2a0" opacity="0.9"/>
-    <!-- beak -->
-    <path d="M 1128 276 L 1194 298 L 1126 318 Z" fill="#e5edf5"/>
-    <path d="M 1128 298 L 1194 298 L 1126 318 Z" fill="#9fb1c2"/>
-    <!-- eye -->
-    <circle cx="1092" cy="276" r="9" fill="#0a0f14"/>
-    <circle cx="1095" cy="273" r="3" fill="#f8fafc"/>
-    <!-- wing with scan lines -->
-    <path d="M 950 316 Q 1008 286 1062 328 Q 1026 386 958 380 Q 936 350 950 316 Z" fill="#16232d"/>
-    <path d="M 958 334 L 1046 322" stroke="#5eead4" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
-    <path d="M 960 350 L 1032 342" stroke="#5eead4" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
-    <path d="M 964 366 L 1014 361" stroke="#5eead4" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
-    <!-- legs -->
-    <path d="M 990 424 L 986 468 M 978 468 L 1002 468" stroke="#8a5a16" stroke-width="5" stroke-linecap="round"/>
-    <path d="M 1024 420 L 1028 462 M 1020 462 L 1044 462" stroke="#8a5a16" stroke-width="5" stroke-linecap="round"/>
+  <!-- variant B: finch on a perch, its head inside a magnifying glass -->
+  <g transform="translate(822 122) scale(0.84)">
+    <line x1="368" y1="268" x2="440" y2="340" stroke="#5eead4" stroke-width="34" stroke-linecap="round"/>
+    <line x1="388" y1="288" x2="436" y2="336" stroke="#1b2a35" stroke-width="20" stroke-linecap="round"/>
+    <line x1="38" y1="392" x2="318" y2="392" stroke="#8a5a16" stroke-width="8" stroke-linecap="round"/>
+    <path d="M148 330 L146 388 M134 388 L146 386 L158 388" stroke="#8a5a16" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <path d="M208 336 L210 388 M198 388 L210 386 L222 388" stroke="#8a5a16" stroke-width="6" stroke-linecap="round" fill="none"/>
+    <g>
+      <path d="M124 244 L62 300 Q52 314 64 320 L122 306 Q132 274 124 244 Z" fill="#b9741a"/>
+      <ellipse cx="182" cy="256" rx="112" ry="86" transform="rotate(-15 182 256)" fill="url(#gb)"/>
+      <circle cx="294" cy="180" r="61" fill="url(#gb)"/>
+      <ellipse cx="170" cy="294" rx="56" ry="26" transform="rotate(-15 170 294)" fill="#ffe2a0" opacity=".7"/>
+      <path d="M240 152 A61 61 0 0 1 350 154 Q294 138 240 152 Z" fill="#1d2833"/>
+      <path d="M124 238 Q192 202 252 244 Q228 312 156 306 Q122 282 124 238 Z" fill="#16232d" opacity=".94"/>
+      <path d="M150 254 L226 243" stroke="#5eead4" stroke-width="4.5" stroke-linecap="round" opacity=".85"/>
+      <path d="M152 273 L220 264" stroke="#5eead4" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+      <ellipse cx="318" cy="204" rx="17" ry="10" fill="#ffe2a0" opacity=".8"/>
+      <path d="M346 172 L378 186 L346 202 Q338 187 346 172 Z" fill="#e5edf5"/>
+      <path d="M346 187 L378 186 L346 202 Q341 194 346 187 Z" fill="#9fb1c2"/>
+      <circle cx="312" cy="172" r="9" fill="#0a0f14"/><circle cx="315" cy="169" r="3.2" fill="#f8fafc"/>
+    </g>
+    <circle cx="302" cy="186" r="122" fill="url(#gg2)"/>
+    <circle cx="302" cy="186" r="122" fill="none" stroke="#5eead4" stroke-width="12"/>
+    <path d="M212 118 A122 122 0 0 1 262 76" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity=".28"/>
   </g>
 
   <!-- eyebrow -->
